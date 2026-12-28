@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { FIRST_THEME, LAYOUTS, phaseAt, roundSeconds, slotSize, withDecorating, withoutRound, withSaved, withShot, type Booth, type Phase, type Round } from "@/lib/booth";
-import { captureKey, clipKey, saveCapture, spareKey, useCaptures, type Captures } from "@/lib/captures";
+import { captureKey, capturesOf, clipKey, saveCapture, spareKey, useCaptures, type Captures } from "@/lib/captures";
 import { BARE, matrixOf, type Design } from "@/lib/design";
 import { AT_ONCE, filmSheet, joinClips, printSheet, recordingType, saveFiles } from "@/lib/keepsakes";
 import { LEAD_MS, now, updateBooth } from "@/lib/room";
@@ -79,9 +79,9 @@ export function Shoot({ booth, round, me, camera, video, videos }: Props) {
       saveCapture(id, key, takePhoto(el, ...slotSize(cast.length, cast.findIndex((p) => p.id === person))));
     };
     snap(video.current, me, captureKey(me, frame));
-    sessionStorage.setItem("taken", id);
     // Their own sharper photos are on the way. These fill in until then, and for good if they never come.
     for (const other of seenKey.split(",")) snap(others.current.get(other), other, spareKey(captureKey(other, frame)));
+    if (capturesOf(id).size) sessionStorage.setItem("taken", id);
   }, [beat, frame, id, me, video]);
 
   useEffect(() => {

@@ -1,20 +1,56 @@
-# 1 2 3 SMILE!
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/design/logo-on-dark.svg">
+    <img src="docs/design/logo.svg" alt="1 2 3 SMILE!" width="280">
+  </picture>
+</p>
 
-A little photobooth for people, wherever they are.
+<p align="center"><strong>You're here. I'm there. Let's take a picture.</strong></p>
 
-Open a booth, send the link, and take photobooth pictures together from different places. Everyone sees and hears each other live, one tap starts the countdown for all, and each person decorates and saves their own copy.
+![The homepage, with a strip of two friends pulling faces from two different places](docs/screenshots/home.webp)
 
-## What it does
+You know the photobooth at the mall. Everyone squeezes in, nobody is ready, somebody blinks, and you fight over who keeps the strip.
 
-- **Up to six people**, or just one.
-- **Four layouts:** one big photo, two up, a strip of three, or a grid of six.
-- **Twelve frames**, plus filters, stickers and text. Everyone decorates their own copy.
-- **A picture and a video.** The video plays each shot inside the same frame, without sound or decorations.
-- **No accounts.** The booth code is the invitation.
+**1 2 3 SMILE! is that, for people who can't squeeze into the same booth.** Your best friend who moved away. Your sister on the night shift. Lola, who is still looking for the camera button. You each open the same link wherever you are, and you come out with one strip that has all of you in it.
 
-Photos and video stay in the browsers of the people in the booth. They never reach a server, and they are gone once everyone closes the page, so save before you leave.
+It isn't a video call with a screenshot at the end. You see and hear each other live, so you can agree on a pose, argue about it, and do it wrong together. One tap starts the countdown on everyone's screen, and nobody has to say "wait, did you take it?"
 
-## Run it
+## How a booth goes
+
+### 1. Get everyone in
+
+Open a booth, pick a layout, and send the link. There's room for six. While you wait, the empty seats wonder who's missing.
+
+![The waiting room with four friends inside and two empty seats marked "the loud one?" and "the late one?"](docs/screenshots/waiting.webp)
+
+### 2. Strike a pose
+
+Fix your hair, make a plan, then anyone taps to start. 3, 2, 1. Camera shy? Leave it off and a paper double poses for you.
+
+![The camera screen, with four people in one frame and an empty strip waiting to be filled](docs/screenshots/camera.webp)
+
+### 3. Look at you all
+
+The strip is the same for everyone, but the decorating is yours. Pick from twelve frames, from Fiesta and Jeepney to Calamansi, then add stickers, filters and whatever you want to write on it. Your sister can't veto your stickers. She has her own copy.
+
+![The finished strip beside the words "Look at you all"](docs/screenshots/reveal.webp)
+
+You go home with two things: **the photos**, and **a video of the same strip where every shot moves**, so you also keep the three seconds before each pose fell apart.
+
+## What stays in the booth
+
+There are no accounts, and no gallery of your faces on a server somewhere. Photos and video pass straight between the people in the booth and live only on their open pages. When everyone leaves, they're gone.
+
+So save your strip before you go. The booth will remind you.
+
+The link is the key: anyone who has it can walk in, and someone technical could pose as one of you or tamper with the booth. Send it only to people you'd squeeze in with.
+
+---
+
+<details>
+<summary><strong>Run your own booth</strong></summary>
+
+<br>
 
 You need Node.js 22.18 or newer.
 
@@ -23,52 +59,29 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. Without any keys, booths work between tabs of one browser, which is enough for trying it out.
+Open http://localhost:3000. Without any keys, booths work between tabs of one browser.
 
-### Connect other devices
+**To connect other devices**
 
-1. Create a [Supabase](https://supabase.com) project.
-2. Run the SQL in [`supabase/migrations`](supabase/migrations) in the project's SQL Editor, or use `npx supabase link` and `npx supabase db push`.
-3. Copy `.env.example` to `.env.local`, fill it in, and restart the dev server.
+1. Create a [Supabase](https://supabase.com) project and run the SQL in [`supabase/migrations`](supabase/migrations) in its SQL Editor.
+2. Copy `.env.example` to `.env.local`, add the project URL and publishable key, and restart.
+3. To deploy, import the repo in [Vercel](https://vercel.com/new) and add the same two variables before the first build. Phones need the deployed site, because browsers only allow the camera over `https`.
 
-| Variable | Needed | What it is |
-|---|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | Yes | Project URL |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes | Publishable key, never the secret key |
-| `CLOUDFLARE_TURN_KEY_ID` | No | TURN key ID |
-| `CLOUDFLARE_TURN_KEY_API_TOKEN` | No | TURN key secret. Keep it on the server |
+The two Cloudflare TURN variables are optional. They help people on strict networks reach each other.
 
-Without the TURN key, people on strict networks may not be able to connect to each other.
+**Checks:** `npm test`, `npm run typecheck`, `npm run build`
 
-Browsers only allow the camera on `localhost` or over `https`, so test phones on a deployed site.
+</details>
 
-## Deploy
+<details>
+<summary><strong>How it's built</strong></summary>
 
-Import the repo in [Vercel](https://vercel.com/new) and add the variables above before the first deploy. The `NEXT_PUBLIC_` ones are read at build time, so redeploy after changing them.
-
-## How it works
+<br>
 
 - **Next.js** serves the pages.
-- **Supabase** holds the booth: its code, names, layout and countdown. It also passes the messages browsers need to find each other. Booths stop working after 24 hours, and old ones are deleted when someone opens a new booth.
-- **WebRTC** carries the live video, voices, photos and clips straight between browsers.
+- **WebRTC** carries the live video, voices, photos and clips between browsers.
+- **Supabase** keeps the booth's code, names, layout and countdown, and helps the browsers find each other. A booth lasts 24 hours.
 
-| Folder | What's there |
-|---|---|
-| `app/` | Pages, styles and the route that hands out relay credentials |
-| `components/` | The booth, camera screen and editor |
-| `lib/` | Booth rules, calls, photo sharing and making the files to save |
-| `supabase/migrations/` | The database |
+[PRODUCT.md](PRODUCT.md) has the product decisions and [DESIGN.md](DESIGN.md) the design system.
 
-[PRODUCT.md](PRODUCT.md) and [DESIGN.md](DESIGN.md) cover the product decisions and the design system.
-
-## Checks
-
-```bash
-npm test
-npm run typecheck
-npm run build
-```
-
-## Known limits
-
-The booth code is the only key. Anyone who has it can join, and someone technical could pose as a person in the booth or change its state. Share links only with people you trust.
+</details>

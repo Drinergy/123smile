@@ -64,7 +64,7 @@ The core flow:
 
 ## Evidence on Hand
 
-- `docs/design/moodboard.webp` is the only asset. There is no standalone logo file.
+- `docs/design/moodboard.webp` is the reference. The logo as a file: `docs/design/logo.svg`, and `logo-on-dark.svg` for dark backgrounds.
 - The people shown in it are mockup imagery, not confirmed as cleared for use on the site.
 - No testimonials, usage numbers or press exist. Do not invent them.
 
