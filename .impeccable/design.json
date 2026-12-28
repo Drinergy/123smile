@@ -1,0 +1,402 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-26T18:44:43+00:00",
+  "title": "Design System: 1 2 3 SMILE!",
+  "extensions": {
+    "colorMeta": {
+      "red": {
+        "role": "primary",
+        "displayName": "Booth Red",
+        "canonical": "#e65d48",
+        "tonalRamp": [
+          "oklch(15% 0.070 31)",
+          "oklch(27% 0.113 31)",
+          "oklch(38% 0.157 31)",
+          "oklch(50% 0.175 31)",
+          "oklch(61% 0.175 31)",
+          "oklch(73% 0.148 31)",
+          "oklch(84% 0.096 31)",
+          "oklch(95% 0.044 31)"
+        ]
+      },
+      "red-deep": {
+        "role": "primary",
+        "displayName": "Deep Red",
+        "canonical": "#ce4734",
+        "tonalRamp": [
+          "oklch(15% 0.072 31)",
+          "oklch(27% 0.117 31)",
+          "oklch(38% 0.161 31)",
+          "oklch(50% 0.179 31)",
+          "oklch(61% 0.179 31)",
+          "oklch(73% 0.152 31)",
+          "oklch(84% 0.099 31)",
+          "oklch(95% 0.045 31)"
+        ]
+      },
+      "red-hover": {
+        "role": "primary",
+        "displayName": "Pressed Red",
+        "canonical": "#bf3a27",
+        "tonalRamp": [
+          "oklch(15% 0.065 31)",
+          "oklch(27% 0.105 31)",
+          "oklch(38% 0.146 31)",
+          "oklch(50% 0.162 31)",
+          "oklch(61% 0.162 31)",
+          "oklch(73% 0.138 31)",
+          "oklch(84% 0.089 31)",
+          "oklch(95% 0.041 31)"
+        ]
+      },
+      "sage": {
+        "role": "secondary",
+        "displayName": "Sage Paper",
+        "canonical": "#a9b8aa",
+        "tonalRamp": [
+          "oklch(15% 0.010 147)",
+          "oklch(27% 0.017 147)",
+          "oklch(38% 0.023 147)",
+          "oklch(50% 0.026 147)",
+          "oklch(61% 0.026 147)",
+          "oklch(73% 0.022 147)",
+          "oklch(84% 0.014 147)",
+          "oklch(95% 0.006 147)"
+        ]
+      },
+      "beige": {
+        "role": "tertiary",
+        "displayName": "Beige Paper",
+        "canonical": "#d9b98b",
+        "tonalRamp": [
+          "oklch(15% 0.028 76)",
+          "oklch(27% 0.046 76)",
+          "oklch(38% 0.064 76)",
+          "oklch(50% 0.071 76)",
+          "oklch(61% 0.071 76)",
+          "oklch(73% 0.060 76)",
+          "oklch(84% 0.039 76)",
+          "oklch(95% 0.018 76)"
+        ]
+      },
+      "blush": {
+        "role": "tertiary",
+        "displayName": "Blush Paper",
+        "canonical": "#f3c6b6",
+        "tonalRamp": [
+          "oklch(15% 0.022 41)",
+          "oklch(27% 0.036 41)",
+          "oklch(38% 0.050 41)",
+          "oklch(50% 0.056 41)",
+          "oklch(61% 0.056 41)",
+          "oklch(73% 0.048 41)",
+          "oklch(84% 0.031 41)",
+          "oklch(95% 0.014 41)"
+        ]
+      },
+      "cream": {
+        "role": "neutral",
+        "displayName": "Cream",
+        "canonical": "#f5f0e7",
+        "tonalRamp": [
+          "oklch(15% 0.005 82)",
+          "oklch(27% 0.009 82)",
+          "oklch(38% 0.012 82)",
+          "oklch(50% 0.013 82)",
+          "oklch(61% 0.013 82)",
+          "oklch(73% 0.011 82)",
+          "oklch(84% 0.007 82)",
+          "oklch(95% 0.003 82)"
+        ]
+      },
+      "cream-deep": {
+        "role": "neutral",
+        "displayName": "Deep Cream",
+        "canonical": "#eae1d1",
+        "tonalRamp": [
+          "oklch(15% 0.009 82)",
+          "oklch(27% 0.015 82)",
+          "oklch(38% 0.021 82)",
+          "oklch(50% 0.024 82)",
+          "oklch(61% 0.024 82)",
+          "oklch(73% 0.020 82)",
+          "oklch(84% 0.013 82)",
+          "oklch(95% 0.006 82)"
+        ]
+      },
+      "photo": {
+        "role": "neutral",
+        "displayName": "Photo White",
+        "canonical": "#fffdf9",
+        "tonalRamp": [
+          "oklch(15% 0.002 85)",
+          "oklch(27% 0.004 85)",
+          "oklch(38% 0.005 85)",
+          "oklch(50% 0.006 85)",
+          "oklch(61% 0.006 85)",
+          "oklch(73% 0.005 85)",
+          "oklch(84% 0.003 85)",
+          "oklch(95% 0.001 85)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Charcoal",
+        "canonical": "#1f1f1f",
+        "tonalRamp": [
+          "oklch(15% 0.000 90)",
+          "oklch(27% 0.000 90)",
+          "oklch(38% 0.000 90)",
+          "oklch(50% 0.000 90)",
+          "oklch(61% 0.000 90)",
+          "oklch(73% 0.000 90)",
+          "oklch(84% 0.000 90)",
+          "oklch(95% 0.000 90)"
+        ]
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "Soft Charcoal",
+        "canonical": "#57514a",
+        "tonalRamp": [
+          "oklch(15% 0.006 72)",
+          "oklch(27% 0.009 72)",
+          "oklch(38% 0.012 72)",
+          "oklch(50% 0.014 72)",
+          "oklch(61% 0.014 72)",
+          "oklch(73% 0.012 72)",
+          "oklch(84% 0.008 72)",
+          "oklch(95% 0.003 72)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Homepage headline, in capitals."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Large homepage section headings, in capitals."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Step names and small section headings."
+      },
+      "lead": {
+        "displayName": "Lead",
+        "purpose": "The sentence under a heading."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text, capped at 62ch."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Form labels and seat names."
+      },
+      "small": {
+        "displayName": "Small",
+        "purpose": "Option labels and supporting notes."
+      },
+      "hand": {
+        "displayName": "Hand",
+        "purpose": "Notes written on photo objects."
+      },
+      "screen-title": {
+        "displayName": "Screen title",
+        "purpose": "The one heading on each booth screen, in capitals."
+      }
+    },
+    "shadows": [
+      {
+        "name": "lift",
+        "value": "0 1px 2px rgb(60 40 20 / 0.14), 0 18px 40px -14px rgb(60 40 20 / 0.34)",
+        "purpose": "Printed sheets, the join artwork and the waiting-room paper."
+      },
+      {
+        "name": "on-photo-control",
+        "value": "0 2px 8px rgb(60 40 20 / 0.25)",
+        "purpose": "The small light button on a homepage photo."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Shared easing for presses, icon slides and entrances."
+      },
+      {
+        "name": "print",
+        "value": "1.1s var(--ease)",
+        "purpose": "The homepage strip feeds out from the top."
+      },
+      {
+        "name": "pop",
+        "value": "0.8s var(--ease) both",
+        "purpose": "Each countdown number."
+      },
+      {
+        "name": "shut",
+        "value": "0.85s",
+        "purpose": "Four paper sheets meet over a frame and slide off the photo it took."
+      },
+      {
+        "name": "fly",
+        "value": "1.7s",
+        "purpose": "Paper offcuts fly out from behind a fresh print and drop off the table."
+      },
+      {
+        "name": "drop",
+        "value": "0.6s var(--ease)",
+        "purpose": "Someone arrives in a waiting-room seat."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "0.01ms",
+        "purpose": "All animations and transitions under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "narrow",
+        "value": "44rem"
+      },
+      {
+        "name": "medium",
+        "value": "62rem"
+      },
+      {
+        "name": "wide",
+        "value": "75rem"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Red Button",
+      "kind": "button",
+      "refersTo": "button-red",
+      "description": "The step that moves the booth forward.",
+      "html": "<button class=\"ds-btn-red\">Create a booth <svg viewBox=\"0 0 24 24\" width=\"21\" height=\"21\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 12h15M13 6l6 6-6 6\"/></svg></button>",
+      "css": ".ds-btn-red{display:inline-flex;align-items:center;justify-content:center;gap:.6rem;min-height:3.375rem;padding:.75rem 1.625rem;border:0;border-radius:99px;background:#ce4734;color:#fffdf9;font:700 1.0625rem/1.15 var(--body,'DM Sans'),sans-serif;cursor:pointer;white-space:nowrap;transition:background-color .2s,transform .2s cubic-bezier(.16,1,.3,1);}.ds-btn-red:not(:disabled):hover{background:#bf3a27}.ds-btn-red:active{transform:scale(.97)}.ds-btn-red:focus-visible{outline:3px solid #1f1f1f;outline-offset:3px}.ds-btn-red:disabled{background:#eae1d1;color:#57514a;cursor:default}"
+    },
+    {
+      "name": "Dark Button",
+      "kind": "button",
+      "refersTo": "button-dark",
+      "description": "Supporting actions: join, copy, turn on the camera.",
+      "html": "<button class=\"ds-btn-dark\">Join <svg viewBox=\"0 0 24 24\" width=\"21\" height=\"21\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 12h15M13 6l6 6-6 6\"/></svg></button>",
+      "css": ".ds-btn-dark{display:inline-flex;align-items:center;justify-content:center;gap:.6rem;min-height:3.375rem;padding:.75rem 1.625rem;border:0;border-radius:99px;background:#1f1f1f;color:#fffdf9;font:700 1.0625rem/1.15 var(--body,'DM Sans'),sans-serif;cursor:pointer;white-space:nowrap;transition:background-color .2s,transform .2s cubic-bezier(.16,1,.3,1);}.ds-btn-dark:not(:disabled):hover{background:#3b3835}.ds-btn-dark:active{transform:scale(.97)}.ds-btn-dark:focus-visible{outline:3px solid #1f1f1f;outline-offset:3px}"
+    },
+    {
+      "name": "Light Button",
+      "kind": "button",
+      "refersTo": "button-light",
+      "description": "Small control that sits on a homepage photo.",
+      "html": "<button class=\"ds-btn-light\">Put me in</button>",
+      "css": ".ds-btn-light{display:inline-flex;align-items:center;justify-content:center;gap:.6rem;min-height:3.375rem;padding:.75rem 1.625rem;border:0;border-radius:99px;background:#fffdf9;color:#1f1f1f;font:700 1.0625rem/1.15 var(--body,'DM Sans'),sans-serif;cursor:pointer;white-space:nowrap;transition:background-color .2s,transform .2s cubic-bezier(.16,1,.3,1);min-height:2.1rem;padding:.3rem .75rem;font-size:.8125rem;position:relative;box-shadow:0 2px 8px rgb(60 40 20 / .25)}.ds-btn-light:active{transform:scale(.97)}.ds-btn-light:focus-visible{outline:3px solid #1f1f1f;outline-offset:3px}.ds-btn-light::after{content:'';position:absolute;inset:-.4rem -.2rem}"
+    },
+    {
+      "name": "Text Link",
+      "kind": "nav",
+      "description": "Quiet partner to a button.",
+      "html": "<a class=\"ds-link\" href=\"#\">Join a booth</a>",
+      "css": ".ds-link{display:inline-block;color:#1f1f1f;font:500 1.0625rem/1.55 var(--body,'DM Sans'),sans-serif;text-underline-offset:.2em;text-decoration-thickness:1px;padding-block:.65rem}.ds-link:hover,.ds-link:active{text-decoration-thickness:2px}.ds-link:focus-visible{outline:3px solid #1f1f1f;outline-offset:3px}"
+    },
+    {
+      "name": "Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Labelled text field for names and invites.",
+      "html": "<label class=\"ds-field\">Invite link or code<input class=\"ds-input\" placeholder=\"7F3K\"></label>",
+      "css": ".ds-field{display:grid;gap:.5rem;color:#1f1f1f;font:600 1.0625rem/1.55 var(--body,'DM Sans'),sans-serif}.ds-input{box-sizing:border-box;width:100%;min-height:3.375rem;padding:.5rem 1.125rem;background:#fffdf9;color:#1f1f1f;border:2px solid #1f1f1f;border-radius:.75rem;font:400 1.125rem/1.55 var(--body,'DM Sans'),sans-serif;caret-color:#e65d48}.ds-input::placeholder{color:#746c62}.ds-input:focus-visible{outline:3px solid #1f1f1f;outline-offset:3px}.ds-input[aria-invalid=true]{border-color:#ce4734}"
+    },
+    {
+      "name": "Option",
+      "kind": "chip",
+      "refersTo": "option",
+      "description": "Radio card for a layout or theme.",
+      "html": "<label class=\"ds-option\"><input type=\"radio\" name=\"ds-layout\" checked><i class=\"ds-mini\"><b></b><b></b><b></b></i><span>Strip of three</span></label>",
+      "css": ".ds-option{position:relative;display:grid;justify-items:center;gap:.5rem;width:7.5rem;box-sizing:border-box;padding:.4rem .4rem .55rem;border-radius:.9rem;background:#eae1d1;color:#1f1f1f;font:600 .9375rem/1.2 var(--body,'DM Sans'),sans-serif;text-align:center;cursor:pointer;transition:box-shadow .2s,background-color .2s}.ds-option input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}.ds-mini{display:grid;gap:3px;height:5rem;align-content:center}.ds-mini b{display:block;width:1.75rem;height:1.2rem;background:#1f1f1f;border-radius:1px}.ds-option:hover{background:#e2d6c1}.ds-option:has(:checked){background:#fffdf9;box-shadow:inset 0 0 0 3px #e65d48}.ds-option:has(:focus-visible){outline:3px solid #1f1f1f;outline-offset:2px}"
+    },
+    {
+      "name": "Split Frame",
+      "kind": "custom",
+      "description": "One photo, two places. The visitor is always on the left.",
+      "html": "<div class=\"ds-split\"><div class=\"ds-half\"><svg viewBox=\"0 0 100 100\" preserveAspectRatio=\"xMidYMid slice\" aria-hidden=\"true\"><rect width=\"100\" height=\"100\" fill=\"#a9b8aa\"/><circle cx=\"27\" cy=\"25\" r=\"15\" fill=\"#f5f0e7\" opacity=\".55\"/><g transform=\"translate(0 4)\"><path fill=\"#1f1f1f\" d=\"M25 82C18 60 20 15 50 15s32 45 25 67c-4 4-11 3-14 0H39c-3 3-10 4-14 0Z\"/><path fill=\"#e65d48\" d=\"M4 125c1-31 17-43 35-46h22c18 3 34 15 35 46Z\"/><path fill=\"#dba783\" d=\"M41 62h18v17c-2 7-16 7-18 0Z\"/><g fill=\"#dba783\"><circle cx=\"30.5\" cy=\"50\" r=\"4\"/><circle cx=\"69.5\" cy=\"50\" r=\"4\"/></g><path fill=\"#ecc4a3\" d=\"M31 42c0-14 8-21 19-21s19 7 19 21c0 18-7 30-19 30S31 60 31 42Z\"/><path fill=\"#1f1f1f\" d=\"M30 48c-2-20 7-29 20-29s22 9 20 29c-3-6-5-9-8-11-9 2-19 1-24 0-3 2-6 6-8 11Z\"/><circle cx=\"41.5\" cy=\"46.5\" r=\"2.1\" fill=\"#1f1f1f\"/><circle cx=\"58.5\" cy=\"46.5\" r=\"2.1\" fill=\"#1f1f1f\"/><g fill=\"none\" stroke=\"#1f1f1f\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path stroke-width=\"1.5\" d=\"M50 48.5l-1.8 5h2.6\"/><path d=\"M43 58q7 7 14 0\"/></g><g fill=\"#e65d48\" opacity=\".45\"><circle cx=\"36.5\" cy=\"54\" r=\"3.2\"/><circle cx=\"63.5\" cy=\"54\" r=\"3.2\"/></g></g></svg></div><div class=\"ds-half\"><svg viewBox=\"0 0 100 100\" preserveAspectRatio=\"xMidYMid slice\" aria-hidden=\"true\"><rect width=\"100\" height=\"100\" fill=\"#e65d48\"/><path d=\"M62 60V32a15 15 0 0 1 30 0v28Z\" fill=\"#1f1f1f\" opacity=\".16\"/><g transform=\"translate(0 4)\"><path fill=\"#33231d\" d=\"M31 57c-9 1-13-8-8-14-6-6-2-16 6-16 0-9 11-13 17-8 6-7 18-4 20 4 9-1 14 9 9 16 6 6 1 17-7 17Z\"/><path fill=\"#f5f0e7\" d=\"M4 125c1-31 17-43 35-46h22c18 3 34 15 35 46Z\"/><path fill=\"#85543a\" d=\"M41 62h18v17c-2 7-16 7-18 0Z\"/><g fill=\"#85543a\"><circle cx=\"30.5\" cy=\"50\" r=\"4\"/><circle cx=\"69.5\" cy=\"50\" r=\"4\"/></g><path fill=\"#a26b48\" d=\"M31 42c0-14 8-21 19-21s19 7 19 21c0 18-7 30-19 30S31 60 31 42Z\"/><path fill=\"#33231d\" d=\"M31 44c-4-15 5-23 19-23s23 8 19 23c-3-4-4-8-9-8-3 3-8 3-10-1-3 4-7 4-10 1-5 0-6 4-9 8Z\"/><circle cx=\"41.5\" cy=\"46.5\" r=\"2.1\" fill=\"#1f1f1f\"/><circle cx=\"58.5\" cy=\"46.5\" r=\"2.1\" fill=\"#1f1f1f\"/><g fill=\"none\" stroke=\"#1f1f1f\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path stroke-width=\"1.5\" d=\"M50 48.5l-1.8 5h2.6\"/><path d=\"M43 58q7 7 14 0\"/></g><g fill=\"#e65d48\" opacity=\".45\"><circle cx=\"36.5\" cy=\"54\" r=\"3.2\"/><circle cx=\"63.5\" cy=\"54\" r=\"3.2\"/></g></g></svg></div></div>",
+      "css": ".ds-split{display:grid;grid-template-columns:1fr 1fr;aspect-ratio:4/3;overflow:hidden}.ds-split svg{display:block;width:100%;height:100%;min-width:0;min-height:0}.ds-half{min-width:0;min-height:0;overflow:hidden}"
+    },
+    {
+      "name": "Printed Sheet",
+      "kind": "card",
+      "description": "The Cutouts print, scaled to its own width.",
+      "html": "<div class=\"ds-sheet\"><div class=\"ds-frames\"><div class=\"ds-split\"><div class=\"ds-half\"><svg viewBox=\"0 0 100 100\" preserveAspectRatio=\"xMidYMid slice\" aria-hidden=\"true\"><rect width=\"100\" height=\"100\" fill=\"#a9b8aa\"/><circle cx=\"27\" cy=\"25\" r=\"15\" fill=\"#f5f0e7\" opacity=\".55\"/><g transform=\"translate(0 4)\"><path fill=\"#1f1f1f\" d=\"M25 82C18 60 20 15 50 15s32 45 25 67c-4 4-11 3-14 0H39c-3 3-10 4-14 0Z\"/><path fill=\"#e65d48\" d=\"M4 125c1-31 17-43 35-46h22c18 3 34 15 35 46Z\"/><path fill=\"#dba783\" d=\"M41 62h18v17c-2 7-16 7-18 0Z\"/><g fill=\"#dba783\"><circle cx=\"30.5\" cy=\"50\" r=\"4\"/><circle cx=\"69.5\" cy=\"50\" r=\"4\"/></g><path fill=\"#ecc4a3\" d=\"M31 42c0-14 8-21 19-21s19 7 19 21c0 18-7 30-19 30S31 60 31 42Z\"/><path fill=\"#1f1f1f\" d=\"M30 48c-2-20 7-29 20-29s22 9 20 29c-3-6-5-9-8-11-9 2-19 1-24 0-3 2-6 6-8 11Z\"/><circle cx=\"41.5\" cy=\"46.5\" r=\"2.1\" fill=\"#1f1f1f\"/><circle cx=\"58.5\" cy=\"46.5\" r=\"2.1\" fill=\"#1f1f1f\"/><g fill=\"none\" stroke=\"#1f1f1f\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path stroke-width=\"1.5\" d=\"M50 48.5l-1.8 5h2.6\"/><path d=\"M43 58q7 7 14 0\"/></g><g fill=\"#e65d48\" opacity=\".45\"><circle cx=\"36.5\" cy=\"54\" r=\"3.2\"/><circle cx=\"63.5\" cy=\"54\" r=\"3.2\"/></g></g></svg></div><div class=\"ds-half\"><svg viewBox=\"0 0 100 100\" preserveAspectRatio=\"xMidYMid slice\" aria-hidden=\"true\"><rect width=\"100\" height=\"100\" fill=\"#e65d48\"/><path d=\"M62 60V32a15 15 0 0 1 30 0v28Z\" fill=\"#1f1f1f\" opacity=\".16\"/><g transform=\"translate(0 4)\"><path fill=\"#33231d\" d=\"M31 57c-9 1-13-8-8-14-6-6-2-16 6-16 0-9 11-13 17-8 6-7 18-4 20 4 9-1 14 9 9 16 6 6 1 17-7 17Z\"/><path fill=\"#f5f0e7\" d=\"M4 125c1-31 17-43 35-46h22c18 3 34 15 35 46Z\"/><path fill=\"#85543a\" d=\"M41 62h18v17c-2 7-16 7-18 0Z\"/><g fill=\"#85543a\"><circle cx=\"30.5\" cy=\"50\" r=\"4\"/><circle cx=\"69.5\" cy=\"50\" r=\"4\"/></g><path fill=\"#a26b48\" d=\"M31 42c0-14 8-21 19-21s19 7 19 21c0 18-7 30-19 30S31 60 31 42Z\"/><path fill=\"#33231d\" d=\"M31 44c-4-15 5-23 19-23s23 8 19 23c-3-4-4-8-9-8-3 3-8 3-10-1-3 4-7 4-10 1-5 0-6 4-9 8Z\"/><circle cx=\"41.5\" cy=\"46.5\" r=\"2.1\" fill=\"#1f1f1f\"/><circle cx=\"58.5\" cy=\"46.5\" r=\"2.1\" fill=\"#1f1f1f\"/><g fill=\"none\" stroke=\"#1f1f1f\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path stroke-width=\"1.5\" d=\"M50 48.5l-1.8 5h2.6\"/><path d=\"M43 58q7 7 14 0\"/></g><g fill=\"#e65d48\" opacity=\".45\"><circle cx=\"36.5\" cy=\"54\" r=\"3.2\"/><circle cx=\"63.5\" cy=\"54\" r=\"3.2\"/></g></g></svg></div></div><div class=\"ds-split\"><div class=\"ds-half\"><svg viewBox=\"0 0 100 100\" preserveAspectRatio=\"xMidYMid slice\" aria-hidden=\"true\"><rect width=\"100\" height=\"100\" fill=\"#a9b8aa\"/><circle cx=\"27\" cy=\"25\" r=\"15\" fill=\"#f5f0e7\" opacity=\".55\"/><g transform=\"translate(0 4)\"><path fill=\"#1f1f1f\" d=\"M25 82C18 60 20 15 50 15s32 45 25 67c-4 4-11 3-14 0H39c-3 3-10 4-14 0Z\"/><path fill=\"#e65d48\" d=\"M4 125c1-31 17-43 35-46h22c18 3 34 15 35 46Z\"/><path fill=\"#dba783\" d=\"M41 62h18v17c-2 7-16 7-18 0Z\"/><g fill=\"#dba783\"><circle cx=\"30.5\" cy=\"50\" r=\"4\"/><circle cx=\"69.5\" cy=\"50\" r=\"4\"/></g><path fill=\"#ecc4a3\" d=\"M31 42c0-14 8-21 19-21s19 7 19 21c0 18-7 30-19 30S31 60 31 42Z\"/><path fill=\"#1f1f1f\" d=\"M30 48c-2-20 7-29 20-29s22 9 20 29c-3-6-5-9-8-11-9 2-19 1-24 0-3 2-6 6-8 11Z\"/><circle cx=\"41.5\" cy=\"46.5\" r=\"2.1\" fill=\"#1f1f1f\"/><circle cx=\"58.5\" cy=\"46.5\" r=\"2.1\" fill=\"#1f1f1f\"/><g fill=\"none\" stroke=\"#1f1f1f\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path stroke-width=\"1.5\" d=\"M50 48.5l-1.8 5h2.6\"/><path d=\"M43 58q7 7 14 0\"/></g><g fill=\"#e65d48\" opacity=\".45\"><circle cx=\"36.5\" cy=\"54\" r=\"3.2\"/><circle cx=\"63.5\" cy=\"54\" r=\"3.2\"/></g></g></svg></div><div class=\"ds-half\"><svg viewBox=\"0 0 100 100\" preserveAspectRatio=\"xMidYMid slice\" aria-hidden=\"true\"><rect width=\"100\" height=\"100\" fill=\"#e65d48\"/><path d=\"M62 60V32a15 15 0 0 1 30 0v28Z\" fill=\"#1f1f1f\" opacity=\".16\"/><g transform=\"translate(0 4)\"><path fill=\"#33231d\" d=\"M31 57c-9 1-13-8-8-14-6-6-2-16 6-16 0-9 11-13 17-8 6-7 18-4 20 4 9-1 14 9 9 16 6 6 1 17-7 17Z\"/><path fill=\"#f5f0e7\" d=\"M4 125c1-31 17-43 35-46h22c18 3 34 15 35 46Z\"/><path fill=\"#85543a\" d=\"M41 62h18v17c-2 7-16 7-18 0Z\"/><g fill=\"#85543a\"><circle cx=\"30.5\" cy=\"50\" r=\"4\"/><circle cx=\"69.5\" cy=\"50\" r=\"4\"/></g><path fill=\"#a26b48\" d=\"M31 42c0-14 8-21 19-21s19 7 19 21c0 18-7 30-19 30S31 60 31 42Z\"/><path fill=\"#33231d\" d=\"M31 44c-4-15 5-23 19-23s23 8 19 23c-3-4-4-8-9-8-3 3-8 3-10-1-3 4-7 4-10 1-5 0-6 4-9 8Z\"/><circle cx=\"41.5\" cy=\"46.5\" r=\"2.1\" fill=\"#1f1f1f\"/><circle cx=\"58.5\" cy=\"46.5\" r=\"2.1\" fill=\"#1f1f1f\"/><g fill=\"none\" stroke=\"#1f1f1f\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path stroke-width=\"1.5\" d=\"M50 48.5l-1.8 5h2.6\"/><path d=\"M43 58q7 7 14 0\"/></g><g fill=\"#e65d48\" opacity=\".45\"><circle cx=\"36.5\" cy=\"54\" r=\"3.2\"/><circle cx=\"63.5\" cy=\"54\" r=\"3.2\"/></g></g></svg></div></div></div><p class=\"ds-foot\"><span>1 2 3 SMILE!</span></p></div>",
+      "css": ".ds-split{display:grid;grid-template-columns:1fr 1fr;aspect-ratio:4/3;overflow:hidden}.ds-split svg{display:block;width:100%;height:100%;min-width:0;min-height:0}.ds-half{min-width:0;min-height:0;overflow:hidden}.ds-sheet{position:relative;container-type:inline-size;width:15rem;max-width:100%;background:url(/themes/cutouts-top.svg) top/100% auto no-repeat,url(/themes/cutouts-base.svg) bottom/100% auto no-repeat,#f3e6d2;box-shadow:0 1px 2px rgb(60 40 20 / .14),0 18px 40px -14px rgb(60 40 20 / .34)}.ds-frames{display:grid;gap:5cqi;padding:18cqi 8cqi 28cqi}.ds-foot{position:absolute;inset:auto 0 2.5cqi;height:9cqi;margin:0;display:grid;place-items:center}.ds-foot span{padding:.12em .7em .16em;background:#1f1f1f;color:#f5f0e7;font:700 6.4cqi/1.15 var(--display,'Space Grotesk'),sans-serif;letter-spacing:-.02em;white-space:nowrap}"
+    },
+    {
+      "name": "Vacant Seat",
+      "kind": "card",
+      "refersTo": "seat",
+      "description": "A waiting-room print saved for someone.",
+      "html": "<div class=\"ds-seat\"><div class=\"ds-vacant\"><span>lola?</span></div></div>",
+      "css": ".ds-seat{width:15rem;max-width:100%;box-sizing:border-box;padding:.55rem .55rem 2.4rem;background:#fffdf9}.ds-vacant{container-type:inline-size;display:grid;place-items:center;aspect-ratio:4/3;background:#a9b8aa}.ds-vacant span{color:#1f1f1f;font-size:15cqi;line-height:1;rotate:-6deg;font-family:var(--hand,Caveat),cursive;font-weight:700}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Your Half, My Half",
+    "overview": "Every photo is split down the middle: your place on the left, your friend's on the right, one frame around both. The split is how the product explains itself, so it carries the homepage, the theme preview and even the missing-booth screen.\n\nAround the photos, the app is a table of cut paper. Flat red, sage, beige and blush shapes sit on cream. White photo stock is tilted, taped and lightly lifted off the page. People without a camera on are cut-paper characters. Type is loud in the headings and plain everywhere else, with a few handwritten notes.\n\nThere are two worlds with a hard border between them. The app's own chrome stays in the brand palette. The printed theme papers can be teal, navy, pixel green or anything their subject needs.",
+    "keyCharacteristics": [
+      "Two halves in one 4:3 frame, with no gap or divider.",
+      "Flat cut-paper fields and people on cream.",
+      "Tight, heavy Space Grotesk capitals against quiet DM Sans.",
+      "White photo stock with a small tilt and a soft shadow.",
+      "Specific printed themes, each with its own art and its own line."
+    ],
+    "rules": [
+      {
+        "name": "The Two Reds Rule",
+        "body": "Fields are Booth Red (#e65d48) with charcoal text (4.73:1). Buttons are Deep Red (#ce4734) with photo white labels (4.52:1). Never swap them.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Palettes Rule",
+        "body": "Theme papers may leave the brand palette. Buttons, inputs, navigation, headings and page backgrounds may not, whatever theme is picked.",
+        "section": "colors"
+      },
+      {
+        "name": "The Written on the Print Rule",
+        "body": "Caveat belongs on photo objects: strips, seats, contact sheets, theme papers. Headings, labels and controls never use it.",
+        "section": "typography"
+      },
+      {
+        "name": "The Only Prints Lift Rule",
+        "body": "Lift goes on photo stock and theme paper. Page sections, inputs, options and ordinary buttons have no shadow.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep the visitor on the left and their friend on the right wherever a split frame appears.",
+      "Do use charcoal (#1f1f1f) for text on Booth Red fields, and photo white for labels on Deep Red buttons.",
+      "Do use `Paper` when a person has no camera picture.",
+      "Do size everything on a printed sheet in cqi, so it scales with the print.",
+      "Do give each theme a specific subject, a repeating paper, composed sheet art and its own printed line.",
+      "Do put the printed line on a plate, or on a clear area drawn for it.",
+      "Do honor reduced motion. The build cuts every animation and transition to 0.01ms."
+    ],
+    "donts": [
+      "Don't set cream or white text on Booth Red (#e65d48) below very large display sizes.",
+      "Don't use red for body text on cream; it reaches only 3.07:1.",
+      "Don't let theme colors reach buttons, inputs, headings or page backgrounds.",
+      "Don't use the repeating theme paper as a printed sheet's background; it crops motifs at the edges.",
+      "Don't put a gap, border or divider between the two halves of a frame.",
+      "Don't use Caveat for headings, labels or controls.",
+      "Don't add the lift shadow to page sections, inputs, options or ordinary buttons."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "3682c8bbd151321a00440caf04847458ab510a01e495164d9a07fc49fef54fb7"
+  }
+}

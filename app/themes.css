@@ -1,0 +1,64 @@
+/* Repeating paper, for theme tiles and the waiting room. --u scales it. */
+[class*="theme-"] { --u: 1rem; }
+.theme-cutouts { background: #f3e6d2 url(/themes/cutouts.svg) 0 0 / calc(var(--u) * 8); }
+.theme-fiesta { background: #0e8f97 url(/themes/fiesta.svg) 0 0 / calc(var(--u) * 6.5); }
+.theme-airmail { background: linear-gradient(#f8f4ea 0 0) center / calc(100% - var(--u)) calc(100% - var(--u)) no-repeat, repeating-linear-gradient(-45deg, #d42f3a 0 calc(var(--u) * 0.7), #f8f4ea 0 calc(var(--u) * 1.2), #2456a6 0 calc(var(--u) * 1.9), #f8f4ea 0 calc(var(--u) * 2.4)); }
+.theme-jeepney { background: #d62a2f url(/themes/jeepney.svg) 0 0 / calc(var(--u) * 5); }
+.theme-timezones { background: #1b2342 url(/themes/timezones.svg) 0 0 / calc(var(--u) * 7); }
+.theme-kilig { background: #ffd0d6 url(/themes/kilig.svg) 0 0 / calc(var(--u) * 6.5); }
+.theme-player2 { background: #1b1446 url(/themes/player2.svg) 0 0 / calc(var(--u) * 5.5); }
+.theme-calamansi { background: #ffd83d url(/themes/calamansi.svg) 0 0 / calc(var(--u) * 6.5); }
+.theme-bloom { background: #1d5a42 url(/themes/bloom.svg) 0 0 / calc(var(--u) * 6.5); }
+.theme-frontpage { background: #e8e5dc url(/themes/frontpage.svg) 0 0 / calc(var(--u) * 7); }
+.theme-picnic { background: url(/themes/picnic.svg) 0 0 / calc(var(--u) * 9), linear-gradient(90deg, rgb(203 48 48 / 0.55) 50%, transparent 0) 0 0 / calc(var(--u) * 1.5), linear-gradient(rgb(203 48 48 / 0.55) 50%, transparent 0) 0 0 / 100% calc(var(--u) * 1.5) #fffaf0; }
+.theme-birthday { background: #f79ab4 url(/themes/birthday.svg) 0 0 / calc(var(--u) * 6.5); }
+
+/* Printed sheets: whole motifs composed above and below the photos, scaled to the sheet's own width.
+   --top and --base are the art's height as a share of that width. */
+.sheet { --top: 5; --base: 14; --ground: #fffdf9; }
+.sheet[class*="theme-"]:not(.theme-plain) { background: var(--art-top, none) top / 100% auto no-repeat, var(--art-base, none) bottom / 100% auto no-repeat, var(--ground); }
+.sheet .frames { padding: calc(var(--top) * 1cqi) 8cqi calc(var(--base) * 1cqi); }
+.sheet.theme-plain .frames { padding: 5cqi 5cqi 0; }
+.sheet.theme-cutouts { --top: 18; --base: 28; --ground: #f3e6d2; --art-top: url(/themes/cutouts-top.svg); --art-base: url(/themes/cutouts-base.svg); }
+.sheet.theme-fiesta { --top: 21; --base: 28; --ground: #0e8f97; --art-top: url(/themes/fiesta-top.svg); --art-base: url(/themes/fiesta-base.svg); }
+.sheet.theme-airmail { --top: 9; --base: 32; }
+.sheet.theme-jeepney { --top: 27; --base: 23; --ground: #d62a2f; --art-top: url(/themes/jeepney-top.svg); --art-base: url(/themes/jeepney-base.svg); }
+.sheet.theme-timezones { --top: 20; --base: 29; --ground: linear-gradient(90deg, #8cc4e8 50%, #1b2342 0); --art-top: url(/themes/timezones-top.svg); --art-base: url(/themes/timezones-base.svg); }
+.sheet.theme-kilig { --top: 20; --base: 28; --ground: #ffd0d6; --art-top: url(/themes/kilig-top.svg); --art-base: url(/themes/kilig-base.svg); }
+.sheet.theme-player2 { --top: 17; --base: 28; --ground: #1b1446; --art-top: url(/themes/player2-top.svg); --art-base: url(/themes/player2-base.svg); }
+.sheet.theme-calamansi { --top: 20; --base: 28; --ground: #ffd83d; --art-top: url(/themes/calamansi-top.svg); --art-base: url(/themes/calamansi-base.svg); }
+.sheet.theme-bloom { --top: 20; --base: 28; --ground: #1d5a42; --art-top: url(/themes/bloom-top.svg); --art-base: url(/themes/bloom-base.svg); }
+.sheet.theme-frontpage { --top: 26; --base: 23; --ground: #e8e5dc; --art-base: url(/themes/frontpage-base.svg); }
+.sheet.theme-picnic { --top: 10; --base: 28; }
+.sheet.theme-birthday { --top: 17; --base: 36; --ground: linear-gradient(#f79ab4 calc(100% - 4px), #fff 0); --art-top: url(/themes/birthday-top.svg); --art-base: url(/themes/birthday-base.svg); }
+/* Backgrounds can't measure the box they paint, so these borders and checks divide the width instead. */
+.sheet.theme-airmail:not(.theme-plain) { background: url(/themes/airmail-base.svg) 0 calc(100% - 0.6rem) / 100% auto no-repeat, linear-gradient(#f8f4ea 0 0) center / calc(100% - 1rem) calc(100% - 1rem) no-repeat, repeating-linear-gradient(-45deg, #d42f3a 0 0.7rem, #f8f4ea 0 1.2rem, #2456a6 0 1.9rem, #f8f4ea 0 2.4rem); }
+.sheet.theme-picnic:not(.theme-plain) { background: url(/themes/picnic-base.svg) bottom / 100% auto no-repeat, linear-gradient(90deg, rgb(203 48 48 / 0.45) 50%, transparent 0) 0 0 / 8.333%, linear-gradient(rgb(203 48 48 / 0.45) 50%, transparent 0) 0 0 / 100% 1.6rem #fffaf0; }
+
+/* The printed line, on a plate so it reads over any art. */
+.foot { position: absolute; inset: auto 0 2.5cqi; height: 9cqi; display: grid; place-items: center; max-width: none; }
+.foot span { padding: 0.12em 0.7em 0.16em; font: 700 6.4cqi/1.15 var(--display), sans-serif; letter-spacing: -0.02em; background: var(--ink); color: var(--cream); white-space: nowrap; }
+.theme-fiesta .foot span { background: #ffd23f; color: #1f1f1f; }
+.theme-airmail .foot { inset: auto auto 9cqi 9cqi; height: auto; }
+.theme-airmail .foot span { background: none; color: #2456a6; font: 700 9cqi/0.9 var(--hand), cursive; padding: 0; white-space: normal; width: 5.2em; }
+.theme-jeepney .foot { inset: 9.2cqi 0 auto; height: 9.6cqi; }
+.theme-jeepney .foot span { background: none; color: #a5151b; text-transform: uppercase; font-size: 8cqi; padding: 0; }
+.theme-timezones .foot span { background: #fff3c4; color: #1b2342; }
+.theme-kilig .foot span { background: #fff3f2; color: #b30d28; font: 700 9cqi/1 var(--hand), cursive; border-radius: 99px; }
+.theme-player2 .foot span { background: none; color: #5ff0c0; text-transform: uppercase; font-size: 5.6cqi; letter-spacing: 0.02em; }
+.theme-calamansi .foot span { background: #2c6e2b; color: #fff7c9; border-radius: 99px; }
+.theme-bloom .foot span { background: #fff6e6; color: #1d5a42; border-radius: 99px; }
+.theme-frontpage .foot { inset: 5cqi 8cqi auto; height: 17cqi; border-block: 0.6cqi solid #1f1f1f; }
+.theme-frontpage .foot span { background: none; color: #1f1f1f; padding: 0; text-transform: uppercase; font-size: 11.4cqi; line-height: 1; letter-spacing: -0.06em; }
+.theme-picnic .foot span { background: #fffaf0; color: #1f1f1f; }
+.theme-birthday .foot { inset-block-end: 1.5cqi; }
+.theme-birthday .foot span { background: none; color: #b3214a; font-size: 7.4cqi; }
+
+/* Frames take on the theme too. */
+.sheet:not(.theme-plain) .frames { gap: 5cqi; }
+.sheet .split { outline: 0 solid #fff; }
+.theme-jeepney .split { border-radius: 3cqi; outline-width: 1cqi; }
+.theme-player2 .split { outline-width: 1cqi; outline-color: #5ff0c0; }
+.theme-kilig .split, .theme-bloom .split { border-radius: 6cqi; }
+.theme-frontpage .split { filter: grayscale(1) contrast(1.15); }
+.theme-fiesta .split, .theme-calamansi .split, .theme-birthday .split, .theme-picnic .split, .theme-timezones .split { outline-width: 1cqi; }
