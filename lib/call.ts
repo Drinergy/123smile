@@ -90,7 +90,7 @@ export function useCall(code: string, me: string, seated: string[], sharing: Sha
     return Promise.all(pc.getSenders().map((sender, i) => sender.replaceTrack(seen ? sending.current[i] : null)));
   };
   useEffect(() => void (current.current = { seated, sharing }));
-  useEffect(() => update.current(), [seated.join(), sharing?.id]);
+  useEffect(() => update.current(), [seated.join(), sharing?.id, sharing?.taken]);
 
   useEffect(() => {
     sending.current = [mic, camera];

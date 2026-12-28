@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
-import { FIRST_THEME, framesOf, isFull, LAYOUTS, MAX_PEOPLE, type Booth } from "@/lib/booth";
+import { FIRST_THEME, isFull, LAYOUTS, MAX_PEOPLE, type Booth } from "@/lib/booth";
 import { forgetExcept, lostToReload, useCaptures } from "@/lib/captures";
-import { myId, surelyMe } from "@/lib/me";
+import { comeBack, forgetMe, myId, openElsewhere, remember, surelyMe } from "@/lib/me";
 import { readyPlayers } from "@/lib/keepsakes";
 import { act, leaveBooth, stay, useBooth, useReachable } from "@/lib/room";
 import { useCamera } from "@/lib/useCamera";
@@ -33,7 +33,8 @@ export function BoothRoom({ code }: { code: string }) {
   const own = useCamera(mic);
   const video = useRef<HTMLVideoElement>(null);
   // Never rendered before the booth loads, so the server value is never seen.
-  const [me] = useState(() => (typeof window === "undefined" ? "" : myId()));
+  const [me] = useState(() => (typeof window === "undefined" ? "" : (comeBack(code), myId())));
+  const [elsewhere] = useState(() => typeof window !== "undefined" && openElsewhere());
   const [name, setName] = useState(""); // Theirs once they have stepped in.
   const live = { mic: mic.state === "on", camera: !!own.stream };
   const booth = useBooth(code, name ? { name, ...live } : null);
@@ -50,7 +51,11 @@ export function BoothRoom({ code }: { code: string }) {
       removeEventListener("pagehide", leave);
       leave();
       // Not when the page only draws itself again after an error, see error.tsx.
-      setTimeout(() => location.pathname.toUpperCase().endsWith(code) || forget());
+      setTimeout(() => {
+        if (location.pathname.toUpperCase().endsWith(code)) return;
+        forget();
+        forgetMe();
+      });
     };
   }, [code]);
 
@@ -66,10 +71,12 @@ export function BoothRoom({ code }: { code: string }) {
   };
 
   const inside = booth?.people.find((p) => p.id === me);
+  const theirs = !!inside || booth?.ownerId === me; // Not when they only look at the link.
+  useEffect(() => void (theirs && remember(code)), [theirs, code]);
   const camera = { ...own, mic };
   const round = booth?.round;
   const roundId = round ? `${code}-${round.at}` : undefined;
-  const sharing = round && roundId ? { id: roundId, cast: round.cast.map((p) => p.id), frames: framesOf(booth.layout) } : null;
+  const sharing = round && roundId ? { id: roundId, me, cast: round.cast.map((p) => p.id), taken: round.shots.length } : null;
   useEffect(() => {
     if (booth) forget(roundId);
   }, [!booth, roundId]);
@@ -151,16 +158,20 @@ export function BoothRoom({ code }: { code: string }) {
         <main className="notice">
           <h1>It&rsquo;s a squeeze in there.</h1>
           <p>This booth already has {MAX_PEOPLE} people, and that&rsquo;s the limit. If someone steps out, you can come in from this page.</p>
+          {elsewhere && <Elsewhere />}
           <div className="actions"><Link href="/create" className="button red">Create a booth <Icon name="arrow" /></Link></div>
         </main>
       )}
-      {booth && !inside && !inPhotos && !isFull(booth) && <Door booth={booth} isHost={booth.ownerId === me} camera={camera} video={video} onEnter={enter} />}
+      {booth && !inside && !inPhotos && !isFull(booth) && <Door booth={booth} isHost={booth.ownerId === me} camera={camera} video={video} onEnter={enter} elsewhere={elsewhere} />}
       {booth && inside && !booth.round && <Waiting booth={booth} me={me} camera={camera} video={video} videos={videos} unreachable={unreachable} />}
       {booth?.round && inPhotos && <Shoot key={booth.round.at} booth={booth} round={booth.round} me={me} camera={camera} video={video} videos={videos} />}
       {booth?.round && inside && !inPhotos && <Late booth={booth} round={booth.round} isHost={booth.hostId === me} />}
     </div>
   );
 }
+
+/** On phones every tap on the link can open a new tab, and the old one still has their seat and photos. */
+const Elsewhere = () => <p className="error" role="status"><Icon name="alert" />This booth is already open in another tab. Go back to it to pick up where you left off.</p>;
 
 function RoomCode({ code }: { code: string }) {
   const shown = useRef<HTMLElement>(null);
@@ -193,9 +204,9 @@ function RoomCode({ code }: { code: string }) {
   );
 }
 
-type DoorProps = { booth: Booth; isHost: boolean; camera: Camera; video: VideoRef; onEnter: (name: string) => Promise<void> };
+type DoorProps = { booth: Booth; isHost: boolean; camera: Camera; video: VideoRef; onEnter: (name: string) => Promise<void>; elsewhere: boolean };
 
-function Door({ booth, isHost, camera, video, onEnter }: DoorProps) {
+function Door({ booth, isHost, camera, video, onEnter, elsewhere }: DoorProps) {
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<{ text: string; noName?: true; at: number }>();
   const [busy, setBusy] = useState(false);
@@ -223,10 +234,11 @@ function Door({ booth, isHost, camera, video, onEnter }: DoorProps) {
     <main className="door">
       <Viewfinder camera={camera} video={video} look={isHost ? 0 : 1} />
       <div className="door-copy">
-        <h1>{isHost ? "You’re first in." : booth.hostName ? `${booth.hostName} saved you a spot.` : "You’re invited."}</h1>
+        <h1>{isHost ? (others ? "Welcome back." : "You’re first in.") : booth.hostName ? `${booth.hostName} saved you a spot.` : "You’re invited."}</h1>
         <p>
-          {isHost ? "Check your hair, tell us your name, and we’ll give you a link to send." : others ? `${others} of ${MAX_PEOPLE} already inside. Check your hair, they’ll see you once you step in.` : "Nobody’s inside yet. Check your hair and come in."}
+          {isHost && !others ? "Check your hair, tell us your name, and we’ll give you a link to send." : others ? `${others} of ${MAX_PEOPLE} already inside. Check your hair, they’ll see you once you step in.` : "Nobody’s inside yet. Check your hair and come in."}
         </p>
+        {elsewhere && <Elsewhere />}
         <form onSubmit={submit} noValidate>
           <label htmlFor="name">Your name</label>
           <input

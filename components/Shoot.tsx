@@ -370,7 +370,8 @@ function Keepsakes({ booth, round, me, captures, photos, design, onDecorate, pri
   const seconds = roundSeconds(mustJoin && !joined ? frames + 1 : 1);
   const readyWords = videoFile && photoFile ? "Your photos and video are ready." : "";
   const [reloaded] = useState(() => lostToReload(`${booth.code}-${round.at}`, captures));
-  const status = reloaded && !stills.length ? "This page was reloaded, so the photos and video are gone."
+  const gone = reloaded && !stills.length;
+  const status = gone ? "This page was closed or reloaded, so the photos and video are gone."
     : waiting ? `Your video takes about ${seconds} seconds. Keep this page open.`
     : saved ? ""
     : noVideo && !filmFailed && photoFile ? "No video this time. No clips came through."
@@ -414,7 +415,7 @@ function Keepsakes({ booth, round, me, captures, photos, design, onDecorate, pri
               <button type="button" className="button line small" disabled={!videoFile} onClick={() => save(videoFile!)}><Icon name="film" /> Save video only</button>
             </div>
           )}
-          {!saved && <p className="deadline">{isHost ? "Save them before you go. They’re gone once you leave or close this page." : `Save them now. They’re gone once you leave or close this page, or when ${booth.hostName ?? "the host"} starts another set.`}</p>}
+          {!saved && !gone && <p className="deadline">{isHost ? "Save them before you go. They’re gone once you leave or close this page." : `Save them now. They’re gone once you leave or close this page, or when ${booth.hostName ?? "the host"} starts another set.`}</p>}
           {/* The Save button already shows that they are ready, so only screen readers need the words. */}
           <p role="status" className={status === readyWords && !saved ? "sr-only" : undefined}>{saved && !waiting && <strong>Yours to keep.</strong>} {status || where}</p>
           {print?.failed && <p className="error" role="alert"><Icon name="alert" />We couldn&rsquo;t put your photos together.</p>}

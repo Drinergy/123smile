@@ -1,7 +1,7 @@
 import { capturesOf, saveCapture } from "./captures.ts";
 
-/** The set being taken, and who is in it. Only they get its photos and clips. */
-export type Sharing = { id: string; cast: string[]; frames: number } | null;
+/** The set being taken, who is in it, and how many photos have been started. Only they get its photos and clips. */
+export type Sharing = { id: string; me: string; cast: string[]; taken: number } | null;
 type Note = { set?: string } & ({ have: string[] } | { ask: true } | { want: string } | { file: string; type: string; size: number });
 
 const CHUNK = 16 * 1024; // Every browser can send this much in one message.
@@ -15,9 +15,12 @@ const PHOTO = "data:image/jpeg;base64,";
 async function isPhoto(data: string) {
   if (!data.startsWith(PHOTO)) return false;
   const image = new Image();
+  const loaded = new Promise((resolve, reject) => ((image.onload = resolve), (image.onerror = reject)));
   image.src = data;
+  await loaded; // Gives the size before the pixels are unpacked, and a small file can unpack to gigabytes.
+  if (image.naturalWidth > 1200 || image.naturalHeight > 900) return false; // What a photo alone in the frame measures.
   await image.decode();
-  return image.naturalWidth <= 1200 && image.naturalHeight <= 900; // What a photo alone in the frame measures.
+  return true;
 }
 
 /** Spares stay here: they are only what this browser saw. */
@@ -31,6 +34,15 @@ export function sharePrints(sharing: () => Sharing) {
   const lines = new Map<string, RTCDataChannel>();
   const coming = new Map<string, string>(); // Which capture is on its way, and from whom.
 
+  let first = { id: "", taken: 0 };
+  /** How many photos the set already had when this page first saw it. Only those can be ours without being here, after a reload. */
+  const before = () => {
+    const set = sharing();
+    if (set && first.id !== set.id) first = { id: set.id, taken: set.taken };
+    return first.taken;
+  };
+  before();
+
   const tell = (to: string, note: Note) => lines.get(to)?.readyState === "open" && lines.get(to)!.send(JSON.stringify({ ...note, set: sharing()?.id }));
   const allowed = (id: string) => sharing()?.cast.includes(id);
 
@@ -40,8 +52,9 @@ export function sharePrints(sharing: () => Sharing) {
   };
   const offerAll = () => lines.forEach((_, to) => offer(to));
   const askAll = () => lines.forEach((_, to) => tell(to, { ask: true }));
-  /** For when the set or who is inside changes. */
+  /** For when the set, its photos or who is inside changes. */
   const refresh = () => {
+    before();
     offerAll();
     askAll();
   };
@@ -71,7 +84,7 @@ export function sharePrints(sharing: () => Sharing) {
       if (coming.get(`${round}/${key}`) !== from) return; // Its owner is sending the real one.
       coming.delete(`${round}/${key}`);
       // The set may have been cleared while this was on its way.
-      if (good && sharing()?.id === round) saveCapture(round, key, data);
+      if (good && sharing()?.id === round && !capturesOf(round).has(key)) saveCapture(round, key, data);
     };
 
     line.onopen = () => offer(from);
@@ -97,15 +110,15 @@ export function sharePrints(sharing: () => Sharing) {
         for (const key of note.have) {
           const whole = `${set.id}/${key}`;
           const [, owner, frame] = KEY.exec(key) ?? [];
-          if (!owner || !set.cast.includes(owner) || +frame >= set.frames || mine.has(key) || coming.get(whole) === from) continue;
+          if (!owner || !set.cast.includes(owner) || +frame >= (owner === set.me ? before() : set.taken) || mine.has(key) || coming.get(whole) === from) continue;
           // From the owner when they are here, so nobody can pass off a fake as theirs.
-          // shortcut: for someone who isn't, the first to offer is believed, sign the photos if that is ever abused
+          // shortcut: for someone who isn't, or our own after a reload, the first to offer is believed, sign the photos if that is ever abused
           if (owner !== from && (coming.has(whole) || lines.get(owner)?.readyState === "open")) continue;
           coming.set(whole, from);
           tell(from, { want: key });
         }
       } else if ("want" in note) sending = sending.then(() => deliver(line, set.id, note.want)).catch(() => {});
-      else if (coming.get(`${set.id}/${note.file}`) === from && note.size > 0 && note.size < (note.file.includes("/clip") ? MAX_CLIP : MAX_PHOTO)) {
+      else if (typeof note.file === "string" && coming.get(`${set.id}/${note.file}`) === from && note.size > 0 && note.size < (note.file.includes("/clip") ? MAX_CLIP : MAX_PHOTO)) {
         file = { round: set.id, key: note.file, type: note.type, size: note.size, got: 0, parts: [] };
       }
     };

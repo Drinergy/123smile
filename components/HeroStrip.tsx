@@ -44,6 +44,7 @@ export function HeroStrip() {
       while (!over() && (video.current?.readyState ?? 0) < HTMLMediaElement.HAVE_CURRENT_DATA);
     };
     setShots([]);
+    setCount(null); // Left over if the camera was unplugged mid-count.
     if (!(await camera.start()) || over()) return;
     for (let i = 0; i < FRAMES; i++) {
       await picture();

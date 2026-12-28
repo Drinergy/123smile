@@ -113,9 +113,20 @@ const until = async <T>(get: () => Promise<T>, good: (value: T) => boolean, mess
 /** How many other people this page is playing the voice of. */
 const voices = (page: Page) => page.evaluate(() => (window as unknown as { voices: () => number }).voices());
 const seats = (page: Page) => page.$$eval(".seat:not(.empty)", (all) => all.length);
+/** Closes the browser on this page and opens the link again. Phones hide a page before they close it. */
+async function reopen(page: Page, url: string) {
+  const next = await page.browserContext().newPage();
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { value: true, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.close();
+  await next.goto(url);
+  return next;
+}
 const canStart = (page: Page) => page.evaluate(() => [...document.querySelectorAll("button")].some((button) => button.innerText.startsWith("Start")));
 
-describe("booth", { concurrency: 6 }, () => {
+describe("booth", { concurrency: 3 }, () => {
   test("three people take the same photos at the same moment", async (t) => {
     const [mara, jo, lola] = await Promise.all(["#c22", "#2a2", "#22c"].map((color) => person(t, color)));
     const all = [mara, jo, lola];
@@ -187,8 +198,11 @@ describe("booth", { concurrency: 6 }, () => {
     await until(() => photos(page), (list) => list.length === 1, "one photo", 20_000);
     await page.reload();
     await shows(page, "the photos and video are gone");
-    await press(page, "Leave");
-    await page.waitForFunction(() => location.pathname === "/", { timeout: 5000 });
+    const back = await reopen(page, page.url());
+    await shows(back, "the photos and video are gone");
+    assert.equal(await back.$(".deadline"), null);
+    await press(back, "Leave");
+    await back.waitForFunction(() => location.pathname === "/", { timeout: 5000 });
   });
 
   test("Back leaves in one press once the photos are saved", async (t) => {
@@ -274,6 +288,53 @@ describe("booth", { concurrency: 6 }, () => {
     await until(() => seats(jo), (n) => n === 2, "only the copy left");
     await pause(3000);
     assert.equal(await seats(jo), 2);
+  });
+
+  test("a host who closes the browser comes back as the host, and a second tab doesn't", async (t) => {
+    const [mara, jo] = await Promise.all(["#c22", "#2a2"].map((color) => person(t, color)));
+    const url = await openBooth(mara, "Mara", "one", false);
+    await stepIn(jo, url, "Jo", false);
+    let back = await reopen(mara, url);
+    await shows(back, "Welcome back");
+    await back.type("#name", "Mara");
+    await press(back, "Step inside");
+    await until(() => canStart(back), Boolean, "still the host");
+    const second = await back.browserContext().newPage();
+    await second.goto(url);
+    await shows(second, "already open in another tab");
+    await stepIn(second, url, "Second", false);
+    assert.equal(await canStart(second), false);
+    await until(() => seats(jo), (n) => n === 3, "the second tab is its own person");
+
+    await back.bringToFront();
+    await press(back, "Start with 3");
+    await tap(back);
+    await shows(back, "Take another set");
+    back = await reopen(back, url);
+    await shows(back, "Take another set");
+
+    // Someone else may use this browser next.
+    await press(back, "Leave");
+    await press(back, "Leave anyway");
+    await back.waitForFunction(() => location.pathname === "/");
+    await pause(500);
+    assert.equal(await back.evaluate(() => localStorage.length), 0);
+    back = await reopen(back, url);
+    await back.waitForSelector("#name", { timeout: 20_000 });
+  });
+
+  test("whoever opened the link twice comes back as the one who stepped in", async (t) => {
+    const [mara, jo] = await Promise.all(["#c22", "#2a2"].map((color) => person(t, color)));
+    const url = await openBooth(mara, "Mara", "one", false);
+    await jo.goto(url);
+    await jo.waitForSelector("#name");
+    const used = await jo.browserContext().newPage();
+    await stepIn(used, url, "Jo", false);
+    await jo.close();
+    await press(mara, "Start with 2");
+    await tap(mara);
+    await shows(used, "Look at you two");
+    await shows(await reopen(used, url), "Look at you two");
   });
 
   test("says so when two people can't be connected", async (t) => {
