@@ -82,13 +82,18 @@ export function useCall(code: string, me: string, seated: string[], sharing: Sha
   const sending = useRef<Tracks>([mic, camera]);
   const current = useRef({ seated, sharing });
   const update = useRef(() => {});
+  /** Only people everyone can see inside get this person's voice and video. */
+  const give = (id: string, pc: RTCPeerConnection) => {
+    const seen = current.current.seated.includes(id);
+    return Promise.all(pc.getSenders().map((sender, i) => sender.replaceTrack(seen ? sending.current[i] : null)));
+  };
   useEffect(() => void (current.current = { seated, sharing }));
   useEffect(() => update.current(), [seated.join(), sharing?.id]);
 
   useEffect(() => {
     sending.current = [mic, camera];
     // Every connection has room for both from the start, so turning one on needs no new connection.
-    for (const { pc } of peers.current.values()) pc.getSenders().forEach((sender, i) => sender.replaceTrack(sending.current[i]).catch(none));
+    for (const [id, { pc }] of peers.current) give(id, pc).catch(none);
   }, [mic, camera]);
 
   useEffect(() => {
@@ -163,13 +168,13 @@ export function useCall(code: string, me: string, seated: string[], sharing: Sha
       });
       return pc.localDescription!.sdp;
     };
-    const send = (pc: RTCPeerConnection) => Promise.all(pc.getSenders().map((sender, i) => sender.replaceTrack(sending.current[i])));
     // Of each pair, the lower id calls, so two people never call each other at once.
     const call = async (id: string) => {
+      if (!current.current.seated.includes(id)) return;
       const n = crypto.getRandomValues(new Uint32Array(1)).join();
       const pc = open(id, n);
       for (const kind of ["audio", "video"]) pc.addTransceiver(kind);
-      await send(pc);
+      await give(id, pc);
       const sdp = await describe(pc);
       if (all.get(id)?.pc === pc) await post(id, { type: "offer", n, sdp }); // An old offer would end the call that replaced it.
     };
@@ -177,20 +182,23 @@ export function useCall(code: string, me: string, seated: string[], sharing: Sha
       const pc = open(id, n);
       await pc.setRemoteDescription({ type: "offer", sdp });
       pc.getTransceivers().forEach((line) => (line.direction = "sendrecv"));
-      await send(pc);
+      await give(id, pc);
       await post(id, { type: "answer", n, sdp: await describe(pc) });
     };
 
-    const hear = (note: Note & { from: string }) => {
+    type Heard = Note & { from: string; at?: number };
+    let early: Heard[] = [];
+    const hear = (note: Heard) => {
       const { from } = note;
+      if (!current.current.seated.includes(from)) return void early.push({ at: Date.now(), ...note }); // Until this page shows them too.
       if (note.type === "hi") {
         if (note.again && all.get(from)?.pc.connectionState === "connected") return;
         if (me < from) call(from).catch(none);
         else if (!all.has(from) || !note.again) hi(from, true);
-      } else if (note.type === "offer") answer(from, note.n!, note.sdp).catch(none);
+      } else if (note.type === "offer") answer(from, String(note.n), note.sdp).catch(none);
       else {
         const peer = all.get(from);
-        if (peer?.n === note.n) peer!.pc.setRemoteDescription({ type: "answer", sdp: note.sdp }).catch(none);
+        if (peer && peer.n === note.n) peer.pc.setRemoteDescription({ type: "answer", sdp: note.sdp }).catch(none);
       }
     };
     let taking = false;
@@ -200,7 +208,7 @@ export function useCall(code: string, me: string, seated: string[], sharing: Sha
       taking = true;
       do {
         more = false;
-        const notes = await ask<(Note & { from: string })[]>("take_notes", mine).catch(() => []);
+        const notes = await ask<Heard[]>("take_notes", mine).catch(() => []);
         if (!over) notes.forEach(hear);
       } while (more && !over);
       taking = false;
@@ -217,11 +225,18 @@ export function useCall(code: string, me: string, seated: string[], sharing: Sha
         take();
       }),
     ];
-    update.current = prints.refresh;
+    update.current = () => {
+      prints.refresh();
+      for (const [id, { pc }] of all) give(id, pc).catch(none);
+      const now = early;
+      early = [];
+      now.forEach(hear);
+    };
     // Someone whose connection dropped for a moment gets until the second check to come back. Nobody without a seat keeps listening.
     const gone = new Set<string>();
     const check = setInterval(() => {
       const { seated } = current.current;
+      early = early.filter(({ at }) => Date.now() - at! < CHECK_MS); // Whoever sent the others never came in.
       for (const [id, { pc, since }] of [...all]) {
         if (pc.connectionState !== "connected" && Date.now() - since > 2 * CHECK_MS) drop(id); // Its answer never came.
         else if (seated.includes(id)) gone.delete(id);

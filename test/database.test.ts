@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import type { PGlite } from "@electric-sql/pglite";
 import { phaseAt, type Booth } from "../lib/booth.ts";
-import { callAs, openDatabase } from "./database.ts";
+import { callAs, openDatabase, SQL } from "./database.ts";
 
 let db: PGlite;
 let call: ReturnType<typeof callAs>;
@@ -158,6 +158,56 @@ test("notes reach only who they are for, once, from who really sent them", async
   assert.deepEqual(await take(3), [{ type: "hi", from: "1-1" }]);
 });
 
+test("a name is needed, and nobody can come back as someone who left", async () => {
+  const b = await booth();
+  for (const p_name of [null, "", "  "]) await assert.rejects(b.stay(1, { p_name }), /no name/);
+  await b.stay(1);
+  await b.stay(2);
+  await b.leave(2);
+  await b.stay(3);
+  await assert.rejects(b.stay(2, { p_secret: "guess" }), /not your seat/);
+  assert.equal((await b.stay(2)).people.length, 3);
+});
+
+test("whoever left can't call anyone, and broken notes go nowhere", async () => {
+  const b = await booth();
+  await b.stay(1);
+  await b.stay(2);
+  const send = (note: unknown) => call("send_note", { ...b.as(2), p_to: null, p_note: note });
+  for (const broken of [{}, { type: "x" }, [1], "hi", null]) await send(JSON.stringify(broken));
+  assert.deepEqual(await call("take_notes", b.as(1)), []);
+  await send({ type: "hi" });
+  await b.leave(2);
+  assert.deepEqual(await call("take_notes", b.as(1)), []);
+});
+
+test("a crowd behind one address can keep opening booths all day, up to a limit", async () => {
+  const crowd = callAs(db, "3.3.3.3");
+  const open = (code: string) => crowd("open_booth", { p_code: code, p_layout: "one", p_me: "1-1", p_secret: "s" });
+  await open("DDDDDD");
+  const fill = (from: number, to: number) => db.query(`insert into public.booths (code, layout, owner, opener, opener_area, created_at)
+    select translate('E' || lpad(to_hex(n), 5, '0'), '01abcdef', 'YZABCDEF'), 'one', '1-1', opener, opener_area, now() - interval '90 minutes'
+    from public.booths, generate_series($1::int, $2::int) n where code = 'DDDDDD'`, [from, to]);
+  await fill(2, 200);
+  assert.equal(await open("DDDDD2"), true);
+  await fill(201, 2100);
+  await assert.rejects(open("DDDDD3"), /too many booths/);
+  await db.query("delete from public.booths where opener = (select opener from public.booths where code = 'DDDDDD')");
+});
+
+test("booths nobody stepped into make room, others stay", async () => {
+  const [empty, used] = [await booth(), await booth()];
+  await used.stay(1);
+  await used.leave(1);
+  await db.query("update public.booths set created_at = now() - interval '1 hour' where code = any($1)", [[empty.code, used.code]]);
+  await booth();
+  assert.ok(await empty.read()); // Its host may still be fixing their hair.
+  await db.query("update public.booths set created_at = now() - interval '3 hours' where code = any($1)", [[empty.code, used.code]]);
+  await booth();
+  assert.equal(await empty.read(), null);
+  assert.ok(await used.read());
+});
+
 test("one booth full of notes doesn't stop another", async () => {
   const [loud, quiet] = [await booth(), await booth()];
   for (const b of [loud, quiet]) for (const n of [1, 2]) await b.stay(n);
@@ -187,7 +237,6 @@ test("a booth ends after a day, and one address can't open thousands", async () 
 test("running the SQL again keeps the booths", async () => {
   const b = await booth();
   await b.stay(1);
-  const again = await import("node:fs").then((fs) => fs.readFileSync(new URL("../supabase/migrations/20261228000000_booths.sql", import.meta.url), "utf8"));
-  await db.exec(again);
+  await db.exec(SQL);
   assert.deepEqual(ids(await b.read()), ["1-1"]);
 });

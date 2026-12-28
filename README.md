@@ -54,7 +54,7 @@ The link is the key: anyone who has it can walk in while there's room, though no
 
 You need Node.js 22.18 or newer.
 
-1. Create a [Supabase](https://supabase.com) project and run the SQL in [`supabase/migrations`](supabase/migrations) in its SQL Editor.
+1. Create a [Supabase](https://supabase.com) project and run each file in [`supabase/migrations`](supabase/migrations), oldest first, in its SQL Editor.
 2. Copy `.env.example` to `.env.local` and add the project URL and publishable key.
 3. Run `npm install`, then `npm run dev`, and open http://localhost:3000.
 4. To deploy, import the repo in [Vercel](https://vercel.com/new) and add the same two variables before the first build. Phones need the deployed site, because browsers only allow the camera over `https`.

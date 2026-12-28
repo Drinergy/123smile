@@ -1,7 +1,7 @@
 // Real Chrome windows in one booth, against the stand-in server. Run `npm run test:browsers`.
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
-import { after, before, describe, test } from "node:test";
+import { after, before, describe, test, type TestContext } from "node:test";
 import puppeteer, { type Browser, type Page } from "puppeteer-core";
 
 const SITE = "http://localhost:3100";
@@ -28,8 +28,10 @@ after(async () => {
 });
 
 /** A separate person: their own storage, and a camera that shows one flat color. */
-async function person(color: string, prepare?: () => void) {
-  const page = await (await browser.createBrowserContext()).newPage();
+async function person(t: TestContext, color: string, prepare?: () => void) {
+  const context = await browser.createBrowserContext();
+  t.after(() => context.close()); // Or its video keeps the computer busy during the other tests.
+  const page = await context.newPage();
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push((error as Error).message));
   page.on("dialog", (dialog) => void dialog.accept());
@@ -103,8 +105,8 @@ const seats = (page: Page) => page.$$eval(".seat:not(.empty)", (all) => all.leng
 const canStart = (page: Page) => page.evaluate(() => [...document.querySelectorAll("button")].some((button) => button.innerText.startsWith("Start")));
 
 describe("booth", { concurrency: 6 }, () => {
-  test("three people take the same photos at the same moment", async () => {
-    const [mara, jo, lola] = await Promise.all(["#c22", "#2a2", "#22c"].map((color) => person(color)));
+  test("three people take the same photos at the same moment", async (t) => {
+    const [mara, jo, lola] = await Promise.all(["#c22", "#2a2", "#22c"].map((color) => person(t, color)));
     const all = [mara, jo, lola];
     const url = await openBooth(mara, "Mara");
     await stepIn(jo, url, "Jo");
@@ -135,8 +137,8 @@ describe("booth", { concurrency: 6 }, () => {
     for (const page of all) assert.deepEqual(page.errors, []);
   });
 
-  test("Back and Leave ask before losing photos, and an error doesn't lose them", async () => {
-    const page = await person("#c22");
+  test("Back and Leave ask before losing photos, and an error doesn't lose them", async (t) => {
+    const page = await person(t, "#c22");
     await openBooth(page, "Mara", "one");
     await press(page, "Start now");
     await tap(page);
@@ -166,8 +168,8 @@ describe("booth", { concurrency: 6 }, () => {
     await page.waitForFunction(() => location.pathname === "/");
   });
 
-  test("no question about photos a reload already lost", async () => {
-    const page = await person("#c22");
+  test("no question about photos a reload already lost", async (t) => {
+    const page = await person(t, "#c22");
     await openBooth(page, "Mara", "one");
     await press(page, "Start now");
     await tap(page);
@@ -178,8 +180,8 @@ describe("booth", { concurrency: 6 }, () => {
     await page.waitForFunction(() => location.pathname === "/", { timeout: 5000 });
   });
 
-  test("Back leaves in one press once the photos are saved", async () => {
-    const page = await person("#c22");
+  test("Back leaves in one press once the photos are saved", async (t) => {
+    const page = await person(t, "#c22");
     await openBooth(page, "Mara", "one", false);
     await press(page, "Start now");
     await tap(page);
@@ -199,8 +201,8 @@ describe("booth", { concurrency: 6 }, () => {
     await back();
   });
 
-  test("a tap whose answer gets lost takes one photo, not two", async () => {
-    const page = await person("#c22");
+  test("a tap whose answer gets lost takes one photo, not two", async (t) => {
+    const page = await person(t, "#c22");
     const url = await openBooth(page, "Mara", "two");
     await press(page, "Start now");
     await page.waitForSelector(ready);
@@ -212,8 +214,8 @@ describe("booth", { concurrency: 6 }, () => {
     await page.waitForSelector(".film", { timeout: 40_000 });
   });
 
-  test("someone can always start, and a closed browser gives up its seat", async () => {
-    const [mara, jo, again] = await Promise.all(["#c22", "#2a2", "#c22"].map((color) => person(color)));
+  test("someone can always start, and a closed browser gives up its seat", async (t) => {
+    const [mara, jo, again] = await Promise.all(["#c22", "#2a2", "#c22"].map((color) => person(t, color)));
     const url = await openBooth(mara, "Mara", "one", false);
     await stepIn(jo, url, "Jo", false);
     await until(() => seats(mara), (n) => n === 2, "both inside");
@@ -224,8 +226,8 @@ describe("booth", { concurrency: 6 }, () => {
     await until(() => seats(again), (n) => n === 2, "no ghost of the first Mara", 50_000);
   });
 
-  test("a copy of the tab doesn't cost the original its seat", async () => {
-    const [mara, jo] = await Promise.all(["#c22", "#2a2"].map((color) => person(color)));
+  test("a copy of the tab doesn't cost the original its seat", async (t) => {
+    const [mara, jo] = await Promise.all(["#c22", "#2a2"].map((color) => person(t, color)));
     const url = await openBooth(mara, "Mara", "one", false);
     await stepIn(jo, url, "Jo", false);
     // Opened from the page, so it starts with a copy of its storage, as "Duplicate tab" does.
@@ -253,14 +255,14 @@ describe("booth", { concurrency: 6 }, () => {
     assert.equal(await seats(jo), 2);
   });
 
-  test("says so when two people can't be connected", async () => {
+  test("says so when two people can't be connected", async (t) => {
     const blocked = () => {
       const real = RTCPeerConnection.prototype.setRemoteDescription as (description: RTCSessionDescriptionInit) => Promise<void>;
       RTCPeerConnection.prototype.setRemoteDescription = function (this: RTCPeerConnection, description: RTCSessionDescriptionInit) {
         return real.call(this, { type: description.type, sdp: description.sdp!.split("\r\n").filter((line) => !line.startsWith("a=candidate")).join("\r\n") });
       } as typeof real;
     };
-    const [mara, jo] = await Promise.all([person("#c22", blocked), person("#2a2", blocked)]);
+    const [mara, jo] = await Promise.all([person(t, "#c22", blocked), person(t, "#2a2", blocked)]);
     const url = await openBooth(mara, "Mara");
     await stepIn(jo, url, "Jo");
     await shows(mara, "We can’t connect you to Jo", 30_000);
@@ -268,9 +270,9 @@ describe("booth", { concurrency: 6 }, () => {
     await shows(jo, "We can’t connect you to Mara", 30_000);
   });
 
-  test("people without live messages still meet and count together", async () => {
+  test("people without live messages still meet and count together", async (t) => {
     const silent = () => void (window.WebSocket = class extends WebSocket { constructor() { super("ws://localhost:1"); } });
-    const [mara, jo, lola] = await Promise.all([person("#c22", silent), person("#2a2"), person("#22c", silent)]);
+    const [mara, jo, lola] = await Promise.all([person(t, "#c22", silent), person(t, "#2a2"), person(t, "#22c", silent)]);
     const all = [mara, jo, lola];
     const url = await openBooth(mara, "Mara", "one");
     await stepIn(jo, url, "Jo");
@@ -283,8 +285,30 @@ describe("booth", { concurrency: 6 }, () => {
     for (const page of all) await until(() => photos(page), (list) => list.length === 3, "three photos", 30_000);
   });
 
-  test("a layout picked before the page is ready still counts", async () => {
-    const page = await person("#c22");
+  test("someone who gives up their seat but keeps the call open gets no more video", async (t) => {
+    const [mara, jo] = await Promise.all(["#c22", "#2a2"].map((color) => person(t, color)));
+    const url = await openBooth(mara, "Mara");
+    await stepIn(jo, url, "Jo");
+    await live(jo, ".people", 2);
+    // A changed page: it leaves the booth in the database, but never says so or hangs up.
+    const me = await jo.evaluate(() => {
+      Object.defineProperty(document, "hidden", { value: true, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+      return JSON.parse(sessionStorage.getItem("me")!) as { id: string; secret: string };
+    });
+    await jo.setOfflineMode(true);
+    await fetch("http://localhost:54321/rest/v1/rpc/leave", { method: "POST", body: JSON.stringify({ p_code: new URL(url).pathname.slice(3), p_me: me.id, p_secret: me.secret }) });
+    await until(() => seats(mara), (n) => n === 1, "Mara sees Jo is gone", 20_000);
+    await pause(500);
+    const frames = () => jo.$$eval(".seat video", (all) => all.map((video) => (video as HTMLVideoElement).getVideoPlaybackQuality().totalVideoFrames));
+    const before = await frames();
+    await pause(1500);
+    const after = await frames();
+    assert.equal(after.filter((n, i) => n > before[i]).length, 1, `only Jo's own camera still moves: ${before} then ${after}`);
+  });
+
+  test("a layout picked before the page is ready still counts", async (t) => {
+    const page = await person(t, "#c22");
     let release = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
     await page.setRequestInterception(true);
@@ -301,8 +325,8 @@ describe("booth", { concurrency: 6 }, () => {
     await shows(page, "Grid of six");
   });
 
-  test("the booth survives losing the server", async () => {
-    const [mara, jo, late] = await Promise.all(["#c22", "#2a2", "#22c"].map((color) => person(color)));
+  test("the booth survives losing the server", async (t) => {
+    const [mara, jo, late] = await Promise.all(["#c22", "#2a2", "#22c"].map((color) => person(t, color)));
     const url = await openBooth(mara, "Mara", "one");
     await stepIn(jo, url, "Jo");
     await live(mara, ".people", 2);

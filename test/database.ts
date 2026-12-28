@@ -1,7 +1,8 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 
-const SQL = readFileSync(new URL("../supabase/migrations/20261228000000_booths.sql", import.meta.url), "utf8");
+const folder = new URL("../supabase/migrations/", import.meta.url);
+export const SQL = readdirSync(folder).sort().map((file) => readFileSync(new URL(file, folder), "utf8")).join("\n");
 
 /** The real SQL in a Postgres that lives in memory, with the public access a Supabase project starts with. */
 export async function openDatabase() {

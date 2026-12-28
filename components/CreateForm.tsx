@@ -27,7 +27,7 @@ export function CreateForm() {
       router.push(`/b/${await createBooth(layout)}`);
     } catch (error) {
       setBusy(false);
-      setFailed((error as { code?: string }).code === "P0429" ? "That’s a lot of booths from one place. Give it an hour, then try again." : "We couldn’t open a booth. Check your connection, then try again.");
+      setFailed((error as { code?: string }).code === "P0429" ? "That’s a lot of booths from one place. Try again later." : "We couldn’t open a booth. Check your connection, then try again.");
     }
   }
 
