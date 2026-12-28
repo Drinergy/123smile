@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import type { MouseEvent, RefObject } from "react";
 import type { useCamera } from "@/lib/useCamera";
 import type { Mic } from "@/lib/call";
 import { Icon, Paper } from "./art";
@@ -55,8 +55,12 @@ export function Viewfinder({ camera, video, look }: Props) {
 
 /** `small` is for a place in the group, where a long label would cover the face. */
 export function TurnOn({ camera, small }: { camera: Camera; small?: boolean }) {
+  const start = async (event: MouseEvent) => {
+    const byKeyboard = event.detail === 0;
+    if ((await camera.start()) && byKeyboard) setTimeout(() => document.querySelector<HTMLElement>(".round.stop")?.focus()); // This button is gone by then.
+  };
   return (
-    <button type="button" className={small ? "button light small" : "button light"} aria-label={small && camera.state !== "asking" ? "Turn on your camera" : undefined} onClick={camera.start} disabled={camera.state === "asking"}>
+    <button type="button" className={small ? "button light small" : "button light"} aria-label={small && camera.state !== "asking" ? "Turn on your camera" : undefined} onClick={start} disabled={camera.state === "asking"}>
       <Icon name="camera" /> {camera.state === "asking" ? (small ? "Allow camera" : "Waiting for permission") : small ? "Turn on" : camera.mic.state === "off" ? "Turn on camera and mic" : "Turn on camera"}
     </button>
   );

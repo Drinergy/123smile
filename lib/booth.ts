@@ -23,6 +23,8 @@ export const LAYOUTS = [
   { id: "grid", label: "Grid of six", frames: 6 },
 ] as const;
 
+export const framesOf = (layout: LayoutId) => LAYOUTS.find((l) => l.id === layout)!.frames;
+
 export type ThemeId = (typeof THEMES)[number]["id"];
 /** What every print wears until its owner picks a frame in the editor. */
 export const FIRST_THEME: ThemeId = "cutouts";
@@ -42,7 +44,7 @@ export type Booth = {
   hostId: string;
   hostName: string | null;
   people: Person[];
-  /** In the photos, not saved, and quiet for a few minutes at most. */
+  /** In the photos, not saved, and quiet for ten minutes at most. */
   away: string[];
   round: Round | null;
   /** The host cleared a set, so guests are told where it went. */
@@ -64,11 +66,12 @@ export function newCode() {
 /** Accepts a full invite link or just the code. */
 export function parseCode(input: string) {
   const text = input.trim();
-  const code = (text.match(/\/b\/([^/?#\s]+)/)?.[1] ?? text).toUpperCase();
+  const code = (text.match(/\/b\/(\w+)/)?.[1] ?? text).toUpperCase();
   return CODE.test(code) ? code : null;
 }
 
-export const isFull = (booth: Booth) => booth.people.length >= MAX_PEOPLE;
+/** Whoever is only away keeps their place. Same rule as `stay` in supabase/migrations/. */
+export const isFull = (booth: Booth) => booth.people.length + booth.away.length >= MAX_PEOPLE;
 
 const BEAT_MS = 1000;
 /** Half a second into "smile", so nobody is caught saying "three". */

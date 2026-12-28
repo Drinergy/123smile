@@ -32,11 +32,11 @@ export type Item = Placed & ({ kind: "sticker"; art: string } | { kind: "text"; 
 export type Design = { theme: ThemeId; look: LookId; items: Item[] };
 export const BARE: Design = { theme: FIRST_THEME, look: "plain", items: [] };
 
-const SIZES = { sticker: [8, 80], text: [5, 30] } as const;
+const SIZES = { sticker: [8, 80], text: [1.5, 30] } as const;
 const clamp = (n: number, low: number, high: number) => Math.min(high, Math.max(low, n));
 
-/** The biggest size, up to `size`, that keeps a line of handwriting on the sheet. Letters average 0.42 of their size. */
-export const fitWords = (words: string, size: number) => Math.min(size, 90 / 0.42 / Math.max(1, words.length));
+/** The biggest size, up to `size`, that keeps a line of handwriting on the sheet. `width` is how wide it is at size 1. */
+export const fitWords = (width: number, size: number) => Math.min(size, 90 / width);
 
 /** Keeps an item's middle on the sheet and its size sensible. Photos start `top` down a sheet that is `height` tall, in the same units. */
 export function settle<T extends Item>(item: T, { top, height }: { top: number; height: number }): T {

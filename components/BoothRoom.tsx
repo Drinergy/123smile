@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
-import { FIRST_THEME, isFull, LAYOUTS, MAX_PEOPLE, type Booth } from "@/lib/booth";
+import { FIRST_THEME, framesOf, isFull, LAYOUTS, MAX_PEOPLE, type Booth } from "@/lib/booth";
 import { forgetExcept, lostToReload, useCaptures } from "@/lib/captures";
 import { myId, surelyMe } from "@/lib/me";
+import { readyPlayers } from "@/lib/keepsakes";
 import { act, leaveBooth, stay, useBooth, useReachable } from "@/lib/room";
 import { useCamera } from "@/lib/useCamera";
 import { useCall, useMic } from "@/lib/call";
@@ -19,8 +20,11 @@ const SAVED_FOR = ["bestie?", "your sister?", "lola?", "the loud one?", "the lat
 
 /** Back can't be stopped, only noticed, so with unsaved photos it first goes to a second copy of this page. */
 const stayHere = () => history.state?.stay || history.pushState({ ...history.state, stay: true }, "", location.href);
-/** What people drew and wrote on their photos goes with the photos. A reload keeps it. */
-const forgetDesigns = () => Object.keys(sessionStorage).forEach((key) => key.startsWith("design:") && sessionStorage.removeItem(key));
+/** Erases every set but this one, with what people drew and wrote on it. A reload keeps those. */
+function forget(round?: string) {
+  forgetExcept(round);
+  for (const key of Object.keys(sessionStorage)) if (key.startsWith("design:") && key !== `design:${round}`) sessionStorage.removeItem(key);
+}
 
 const labelOf = (list: readonly { id: string; label: string }[], id: string) => list.find((o) => o.id === id)!.label;
 
@@ -46,11 +50,17 @@ export function BoothRoom({ code }: { code: string }) {
       removeEventListener("pagehide", leave);
       leave();
       // Not when the page only draws itself again after an error, see error.tsx.
-      setTimeout(() => location.pathname.toUpperCase().endsWith(code) || forgetExcept());
+      setTimeout(() => location.pathname.toUpperCase().endsWith(code) || forget());
     };
   }, [code]);
 
+  useEffect(() => {
+    addEventListener("click", readyPlayers, true); // Before the button itself, which may start the video.
+    return () => removeEventListener("click", readyPlayers, true);
+  }, []);
+
   const enter = async (chosen: string) => {
+    entered.current = true; // They may leave before the answer.
     await stay(code, { name: chosen, ...live });
     setName(chosen);
   };
@@ -59,9 +69,9 @@ export function BoothRoom({ code }: { code: string }) {
   const camera = { ...own, mic };
   const round = booth?.round;
   const roundId = round ? `${code}-${round.at}` : undefined;
-  const sharing = round && roundId ? { id: roundId, cast: round.cast.map((p) => p.id) } : null;
+  const sharing = round && roundId ? { id: roundId, cast: round.cast.map((p) => p.id), frames: framesOf(booth.layout) } : null;
   useEffect(() => {
-    if (booth) forgetExcept(roundId);
+    if (booth) forget(roundId);
   }, [!booth, roundId]);
   const { videos, unreachable } = useCall(code, me, (name && booth?.people.map((p) => p.id)) || [], sharing, mic.track, own.stream?.getVideoTracks()[0] ?? null);
   // Your photos are yours to see, even if someone took your seat while you were out.
@@ -98,7 +108,7 @@ export function BoothRoom({ code }: { code: string }) {
   }, [code]);
   const leaving = (event: MouseEvent) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey) return; // Those open another tab and leave this one alone.
-    if (!unsaved) return forgetDesigns();
+    if (!unsaved) return;
     event.preventDefault();
     asking.current!.showModal();
   };
@@ -122,7 +132,7 @@ export function BoothRoom({ code }: { code: string }) {
         {/* The safe choice comes first, so it gets the focus. */}
         <form method="dialog" className="actions">
           <button className="button dark">Stay and save</button>
-          <button className="button line" onClick={() => (forgetDesigns(), router.push("/"))}>Leave anyway</button>
+          <button className="button line" onClick={() => router.push("/")}>Leave anyway</button>
         </form>
       </dialog>
       {booth === undefined && <main className="notice"><p role="status">Finding your booth</p></main>}

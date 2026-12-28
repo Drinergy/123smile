@@ -25,7 +25,7 @@ Open a booth, pick a layout, and send the link. There's room for six. While you 
 
 ### 2. Strike a pose
 
-Fix your hair, make a plan, then anyone taps to start. 3, 2, 1. Camera shy? Leave it off and a paper double poses for you.
+Fix your hair, make a plan, then anyone taps to start. 1, 2, 3, smile! Camera shy? Leave it off and a paper double poses for you.
 
 ![The camera screen, with four people in one frame and an empty strip waiting to be filled](docs/screenshots/camera.webp)
 

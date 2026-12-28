@@ -1,6 +1,6 @@
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import type { LayoutId, ThemeId } from "@/lib/booth";
-import { LAYOUTS, THEMES } from "@/lib/booth";
+import { framesOf, THEMES } from "@/lib/booth";
 import type { LookId } from "@/lib/design";
 
 type Mood = "smile" | "kiss" | "wink" | "laugh";
@@ -119,10 +119,9 @@ export function SplitFrame({ pose, you, children }: { pose: number; you?: ReactN
 
 /** The printed sheet: theme paper with a layout of frames. `frame` draws each photo. */
 export function Sheet({ theme, layout, frame, children }: { theme: ThemeId; layout: LayoutId; frame?: (n: number) => ReactNode; children?: ReactNode }) {
-  const frames = LAYOUTS.find((l) => l.id === layout)!.frames;
   return (
     <div className={`sheet theme-${theme} layout-${layout}`}>
-      <div className="frames">{Array.from({ length: frames }, (_, i) => <Fragment key={i}>{frame ? frame(i) : <SplitFrame pose={i} />}</Fragment>)}</div>
+      <div className="frames">{Array.from({ length: framesOf(layout) }, (_, i) => <Fragment key={i}>{frame ? frame(i) : <SplitFrame pose={i} />}</Fragment>)}</div>
       <p className="foot"><span>{THEMES.find((t) => t.id === theme)!.foot}</span></p>
       {children}
     </div>

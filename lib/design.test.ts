@@ -9,12 +9,12 @@ test("keeps decorations on the sheet and a usable size", () => {
   assert.deepEqual(settle(heart, paper), heart);
   const lost = settle({ ...heart, x: -30, y: 900, size: 500 }, paper);
   assert.deepEqual([lost.x, lost.y, lost.size], [0, 180, 80]);
-  assert.equal(settle({ ...heart, kind: "text", words: "hoy", ink: "#1f1f1f", size: 1 }, paper).size, 5);
+  assert.equal(settle({ ...heart, kind: "text", words: "hoy", ink: "#1f1f1f", size: 1 }, paper).size, 1.5);
 });
 
 test("long text shrinks to fit, short text keeps its size", () => {
-  assert.equal(fitWords("Hoy!", 12), 12);
-  assert.ok(fitWords("x".repeat(40), 12) < 6);
+  assert.equal(fitWords(1.7, 12), 12);
+  assert.equal(fitWords(45, 12), 2);
 });
 
 test("turns wrap instead of growing", () => {

@@ -6,6 +6,7 @@ test("reads a code from a link or typed text", () => {
   assert.equal(parseCode(" 7f3kqm "), "7F3KQM");
   assert.equal(parseCode("https://example.com/b/7F3KQM?x=1"), "7F3KQM");
   assert.equal(parseCode("example.com/b/7f3kqm/"), "7F3KQM");
+  for (const end of [".", ",", ")", ", tara na"]) assert.equal(parseCode(`(https://example.com/b/7F3KQM${end}`), "7F3KQM");
   for (const bad of ["", "7F3KQ", "7F3KQMM", "OIL101", "https://example.com/create"]) assert.equal(parseCode(bad), null);
   assert.equal(parseCode(newCode())?.length, 6);
 });

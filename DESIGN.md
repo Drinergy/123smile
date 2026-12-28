@@ -155,7 +155,7 @@ Warm paper and charcoal, one loud red, and three softer papers behind it.
 
 ### Tertiary
 - **Beige Paper** (#d9b98b): corner shape on booth screens, vacant seats and walls.
-- **Blush Paper** (#f3c6b6): the opposite corner shape, vacant seats and walls. A tint added by the build and written as a literal in the source.
+- **Blush Paper** (#f3c6b6): the opposite corner shape, vacant seats and walls. A tint added by the build.
 
 ### Neutral
 - **Cream** (#f5f0e7): page background, large numerals on red.
@@ -296,7 +296,7 @@ The twelve themes are Cutouts, Fiesta, Airmail, Jeepney, Time zones, Kilig, Play
 ### Camera screen
 One row: the whole group live, in the exact places and crops of the print, a huge count, and the real themed sheet filling up as photos are taken. On portrait screens the group sits on top with the count and sheet below, all in one view.
 - **Start:** every photo waits at "Ready?" until anyone in the booth taps anywhere on their screen, Space or Enter included. The whole screen shows the hand cursor, and a red "Tap anywhere" label sits under the pose idea. One tap starts the count on every screen.
-- **Count:** 1, 2, 3, SMILE!, always upward like the name. Numerals are charcoal Space Grotesk, clamp(5rem, min(23vw, 42dvh), 22rem), or clamp(8.5rem, 26vw, 15rem) on portrait screens. Words fill the column (27cqi), and "Smile!" is deep red at 29cqi, tilted -5deg.
+- **Count:** 1, 2, 3, SMILE!, always upward like the name. Numerals are charcoal Space Grotesk, clamp(5rem, min(23vw, 42dvh), 22rem), or clamp(min(8.5rem, 16dvh), 26vw, 15rem) on portrait screens. Words fill the column (27cqi), and "Smile!" is deep red at 29cqi, tilted -5deg.
 - **Unexposed frames:** plain charcoal. A new photo develops from near black over 1.4s.
 - **Shutter:** four sheets of cut paper (sage, beige, blush, then red on top) slap in from the corners and meet over the group, hold for a blink, then slide away from the shot. Under 1s in all. They are the same curved sheets that sit in the corners of the pages. The shot is then held until the next count. The homepage strip uses the same shutter. Never a drawing of camera parts.
 

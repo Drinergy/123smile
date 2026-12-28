@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { takePhoto, useCamera } from "@/lib/useCamera";
 import { Icon, Shutter, SplitFrame } from "./art";
 import { Video } from "./Video";
@@ -17,6 +17,17 @@ export function HeroStrip() {
   const [count, setCount] = useState<number | null>(null);
 
   useEffect(() => () => void run.current++, []);
+
+  // The button moves to the next frame, so from the keyboard, go with it.
+  const strip = useRef<HTMLDivElement>(null);
+  const byKeyboard = useRef(false);
+  const press = (what: () => void) => (event: MouseEvent) => {
+    byKeyboard.current = event.detail === 0;
+    what();
+  };
+  useEffect(() => {
+    if (byKeyboard.current && document.activeElement === document.body) strip.current!.querySelector<HTMLElement>(".put-me-in")?.focus({ preventScroll: true });
+  }, [shots.length, camera.state]);
 
   function stop() {
     run.current++;
@@ -57,7 +68,7 @@ export function HeroStrip() {
   const done = shots.length === FRAMES;
 
   return (
-    <div className="hero-strip">
+    <div className="hero-strip" ref={strip}>
       <span className="tape" aria-hidden="true" />
       <div className="sheet theme-plain layout-strip">
         <div className="frames">
@@ -72,12 +83,12 @@ export function HeroStrip() {
               {shots[i] && <Shutter />}
               {live && count && <span key={count} className="count" aria-hidden="true">{count}</span>}
               {i === 0 && !stream && (
-                <button type="button" className="button light small put-me-in" onClick={play} disabled={state === "asking"}>
+                <button type="button" className="button light small put-me-in" onClick={press(play)} disabled={state === "asking"}>
                   <Icon name="camera" />
                   {state === "asking" ? "Allow camera" : done ? "Go again" : failed ? "Try again" : "Put me in"}
                 </button>
               )}
-              {live && <button type="button" className="button light small put-me-in" onClick={stop}>Stop</button>}
+              {live && <button type="button" className="button light small put-me-in" onClick={press(stop)}>Stop</button>}
             </SplitFrame>
           );
         })}

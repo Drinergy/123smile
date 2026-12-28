@@ -50,7 +50,7 @@ The core flow:
 - Themes should be specific and varied, not generic patterns.
 - Each person decorates their own photos with a frame, stickers, text and filters. The video takes only the frame. It is the strip itself, with every photo playing the clip of its own shot (about 5.5 seconds). Decided by the user.
 - The saved video has no sound, and voices are never recorded. Decided by the user.
-- Undecided: what happens when someone drops mid-capture.
+- Someone who drops while the photos are taken stays in the ones already taken. The others' browsers keep what they saw of them, and a paper double fills in after that.
 
 ## Brand Commitments
 

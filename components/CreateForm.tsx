@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { FIRST_THEME, LAYOUTS, type LayoutId } from "@/lib/booth";
+import { FIRST_THEME, framesOf, LAYOUTS, type LayoutId } from "@/lib/booth";
 import { createBooth } from "@/lib/room";
 import { useReady } from "@/lib/useReady";
 import { Icon, Sheet } from "./art";
@@ -47,7 +47,7 @@ export function CreateForm() {
           options={LAYOUTS}
           value={layout}
           onChange={setLayout}
-          swatch={(id) => <i className={`mini layout-${id}`}>{Array.from({ length: LAYOUTS.find((l) => l.id === id)!.frames }, (_, i) => <b key={i} />)}</i>}
+          swatch={(id) => <i className={`mini layout-${id}`}>{Array.from({ length: framesOf(id) }, (_, i) => <b key={i} />)}</i>}
         />
         <div className="create-submit">
           <button type="submit" className="button red" disabled={busy || !ready}>Open the booth <Icon name="arrow" /></button>

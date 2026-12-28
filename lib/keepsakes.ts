@@ -176,6 +176,7 @@ async function paintSheet(sheet: Element, look: Matrix | null, width: number) {
   const canvas = blankCanvas(width, 2 * Math.round((size.height * scale) / 2)); // Video needs even sides.
   const ctx = canvas.getContext("2d")!;
 
+  ctx.textRendering = "optimizeLegibility"; // Or handwriting gets other letter shapes than on the page.
   drawGround(ctx, sheet, rem);
   for (const [, url] of getComputedStyle(sheet).backgroundImage.matchAll(/url\("([^"]+)"\)/g)) {
     const art = new DOMParser().parseFromString(await (await fetch(url)).text(), "image/svg+xml").documentElement;
@@ -259,13 +260,25 @@ function tinter(width: number, height: number, tints: Matrix[]) {
 }
 
 const FPS = 30;
-const GIVE_UP_MS = 90_000;
+const LONGEST_MS = 10_000; // A clip is one count, 5.5 seconds. Someone's changed page could send an endless one.
 const PATIENCE_MS = 5_000;
 
 const within = <T>(ms: number, promise: Promise<T>) =>
   Promise.race([promise, new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Took too long")), ms))]);
 
 const happens = (el: EventTarget, type: string) => new Promise((resolve) => el.addEventListener(type, resolve, { once: true }));
+
+/** An iPhone saving battery only plays a video by itself if it was loaded during a tap once, so each tap keeps enough of them ready. */
+const players: HTMLVideoElement[] = [];
+export function readyPlayers() {
+  while (players.length < 2 * AT_ONCE) { // A run that was cancelled may still hold its own.
+    const video = document.createElement("video");
+    video.muted = video.playsInline = true;
+    video.preload = "auto";
+    players.push(video);
+  }
+  for (const video of players) video.load(); // All of them: after a reload, some were made without a tap.
+}
 
 /** The clip playing, or null if this browser can't manage it. One bad clip must not cost everyone the video. */
 const roll = (video: HTMLVideoElement) => within(PATIENCE_MS, video.play()).then(() => video, () => null);
@@ -278,23 +291,27 @@ async function cue(video: HTMLVideoElement) {
   return within(PATIENCE_MS, seeked).then(() => video, () => null);
 }
 
-/** A clip and where it plays. Clips straight from a camera are mirrored, like the preview people posed to. */
-type Tile = { clip: Blob; box: Box; mirror: boolean };
+/** What was filmed of one person, best first, and where it plays. Clips straight from a camera are mirrored, like the preview people posed to. */
+type Tile = { takes: Blob[]; box: Box; mirror: boolean };
 
 /** Plays the clips together and records `canvas`, so it takes as long as the clips do. `paint` draws one moment, using `play` for the clips. */
 async function film(canvas: HTMLCanvasElement, tiles: Tile[], paint: (play: (ctx: CanvasRenderingContext2D) => void) => void, signal: AbortSignal): Promise<Blob> {
-  const loaded = tiles.map(({ clip }) => {
-    const video = document.createElement("video");
-    video.muted = video.playsInline = true;
-    video.preload = "auto";
-    video.src = URL.createObjectURL(clip);
-    return video;
-  });
+  if (players.length < tiles.length) readyPlayers();
+  const used = players.splice(0, tiles.length);
+  /** The first take this browser can play. Older iPhones can't play what Chrome films. */
+  const start = async (video: HTMLVideoElement, takes: Blob[]) => {
+    for (const take of takes) {
+      URL.revokeObjectURL(video.src);
+      video.src = URL.createObjectURL(take);
+      if (await roll(video)) return video;
+    }
+    return null;
+  };
   let timer: ReturnType<typeof setInterval> | undefined;
   let stream: MediaStream | undefined;
 
   try {
-    const rolled = await Promise.all(loaded.map(roll));
+    const rolled = await Promise.all(tiles.map(({ takes }, i) => start(used[i], takes)));
     // Some started sooner than others, so hold them all at the top, then go together.
     const cued = await Promise.all(rolled.map((v) => v && cue(v)));
     const videos = await Promise.all(cued.map((v) => v && roll(v)));
@@ -324,8 +341,7 @@ async function film(canvas: HTMLCanvasElement, tiles: Tile[], paint: (play: (ctx
       recorder.addEventListener("error", () => reject(new Error("Recording failed")));
       timer = setInterval(() => {
         draw();
-        if (rolling.every((v) => v.ended || v.error)) resolve();
-        else if (Date.now() - started > GIVE_UP_MS) reject(new Error("Stalled"));
+        if (rolling.every((v) => v.ended || v.error) || Date.now() - started > LONGEST_MS) resolve();
       }, 1000 / FPS);
     });
     recorder.stop();
@@ -333,16 +349,17 @@ async function film(canvas: HTMLCanvasElement, tiles: Tile[], paint: (play: (ctx
   } finally {
     clearInterval(timer);
     stream?.getTracks().forEach((track) => track.stop());
-    for (const video of loaded) {
+    for (const video of used) {
       URL.revokeObjectURL(video.src);
       video.removeAttribute("src");
       video.load();
     }
+    players.push(...used);
   }
 }
 
-/** Clips by photo, then by person. */
-export type Clips = (Blob | undefined)[][];
+/** What was filmed, by photo, then by person. */
+export type Clips = Blob[][][];
 
 /** Phones can only play a few videos at once. Past this, each photo's clips are joined into one first. */
 export const AT_ONCE = 6;
@@ -357,12 +374,12 @@ export async function joinClips(sheet: Element, clips: Clips, signal: AbortSigna
     const tiles: Tile[] = [];
     for (const [i, half] of [...split.querySelectorAll(".half")].entries()) {
       const box = boxWithin(half, split, scale);
-      const clip = clips[n][i];
+      const takes = clips[n][i];
       await drawPerson(ctx, half, box);
-      if (clip) tiles.push({ clip, box, mirror: true });
+      if (takes.length) tiles.push({ takes, box, mirror: true });
     }
     // One photo's clips failing must not cost the others theirs.
-    joined.push([tiles.length ? await film(canvas, tiles, (play) => play(ctx), signal).catch((error) => (signal.throwIfAborted(), console.warn(error), undefined)) : undefined]);
+    joined.push([tiles.length ? await film(canvas, tiles, (play) => play(ctx), signal).then((clip) => [clip], (error) => (signal.throwIfAborted(), console.warn(error), [])) : []]);
   }
   return joined;
 }
@@ -378,7 +395,7 @@ export async function filmSheet(sheet: Element, clips: Clips, signal: AbortSigna
   const tiles = frames.flatMap(({ split, box }, n) => {
     const halves = [...split.querySelectorAll(".half")];
     const isJoined = clips[n].length < halves.length;
-    return clips[n].flatMap((clip, i) => (clip ? { clip, box: isJoined ? box : boxWithin(halves[i], sheet, scale), mirror: !isJoined } : []));
+    return clips[n].flatMap((takes, i) => (takes.length ? { takes, box: isJoined ? box : boxWithin(halves[i], sheet, scale), mirror: !isJoined } : []));
   });
   const photos = new Path2D();
   for (const { path } of frames) photos.addPath(path);

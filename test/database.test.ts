@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import type { PGlite } from "@electric-sql/pglite";
-import { phaseAt, type Booth } from "../lib/booth.ts";
+import { isFull, phaseAt, type Booth } from "../lib/booth.ts";
 import { callAs, openDatabase, SQL } from "./database.ts";
 
 let db: PGlite;
@@ -21,7 +21,8 @@ async function booth(layout = "strip") {
     code,
     as,
     stay: (n: number, more = {}) => call("stay", { ...as(n), p_name: `N${n}`, p_mic: false, p_camera: false, ...more }) as Promise<Booth>,
-    act: (n: number, what: string, secret?: string) => call("act", { ...as(n, secret), p_what: what }) as Promise<Booth>,
+    act: (n: number, what: string, secret?: string, seen = {}) => call("act", { ...as(n, secret), p_what: what, ...seen }) as Promise<Booth>,
+    finish: () => db.query("update public.booths set shots = array_fill(0, array[case layout when 'one' then 1 when 'two' then 2 else 3 end]) where code = $1", [code]),
     leave: (n: number, secret?: string) => call("leave", as(n, secret)) as Promise<Booth>,
     read: () => call("read_booth", { p_code: code }) as Promise<Booth>,
     crash: (n: number, minutes = 1) => db.query("update public.seats set seen = now() - $3 * interval '1 minute' where code = $1 and id = $2", [code, `${n}-${n}`, minutes]),
@@ -118,6 +119,8 @@ test("saved and decorating are kept, and only the host clears a set", async () =
   await b.stay(1);
   await b.stay(2);
   await b.act(1, "start");
+  assert.deepEqual((await b.act(2, "saved")).round?.saved, []); // Not all taken yet.
+  await b.finish();
   await b.act(2, "saved");
   assert.deepEqual((await b.act(2, "saved")).round?.saved, ["2-2"]);
   assert.deepEqual((await b.act(2, "unsaved")).round?.saved, []);
@@ -208,13 +211,15 @@ test("booths nobody stepped into make room, others stay", async () => {
   assert.ok(await used.read());
 });
 
-test("one booth full of notes doesn't stop another", async () => {
+test("one person full of notes stops neither the others nor another booth", async () => {
   const [loud, quiet] = [await booth(), await booth()];
   for (const b of [loud, quiet]) for (const n of [1, 2]) await b.stay(n);
   const send = (b: typeof loud) => call("send_note", { ...b.as(1), p_to: "2-2", p_note: { type: "hi" } });
-  for (let i = 0; i < 101; i++) await send(loud);
+  await loud.stay(3);
+  for (let i = 0; i < 31; i++) await send(loud);
+  await call("send_note", { ...loud.as(3), p_to: "2-2", p_note: { type: "hi" } });
   await send(quiet);
-  assert.equal(((await call("take_notes", loud.as(2))) as unknown[]).length, 100);
+  assert.equal(((await call("take_notes", loud.as(2))) as unknown[]).length, 31); // 30 from the loud one.
   assert.equal(((await call("take_notes", quiet.as(2))) as unknown[]).length, 1);
 });
 
@@ -239,4 +244,33 @@ test("running the SQL again keeps the booths", async () => {
   await b.stay(1);
   await db.exec(SQL);
   assert.deepEqual(ids(await b.read()), ["1-1"]);
+});
+
+test("what was pressed for an earlier photo or set changes nothing", async () => {
+  const b = await booth("two");
+  await b.stay(1);
+  const { at } = (await b.act(1, "start")).round!;
+  const now = { p_at: at, p_shots: 0 };
+  assert.equal((await b.act(1, "tap", undefined, { ...now, p_at: at - 1 })).round?.shots.length, 0);
+  assert.equal((await b.act(1, "tap", undefined, now)).round?.shots.length, 1);
+  await db.query("update public.booths set shots = '{0}' where code = $1", [b.code]);
+  assert.equal((await b.act(1, "tap", undefined, now)).round?.shots.length, 1);
+  await b.act(1, "clear", undefined, { p_at: at });
+  await db.query("select pg_sleep(0.01)");
+  await b.act(1, "start", undefined, { p_at: 0 });
+  await b.finish();
+  assert.deepEqual((await b.act(1, "saved", undefined, { p_at: at })).round?.saved, []);
+  assert.ok((await b.act(1, "clear", undefined, { p_at: at })).round);
+});
+
+test("someone in the photos keeps their place while their phone is locked", async () => {
+  const b = await booth();
+  for (let n = 1; n <= 6; n++) await b.stay(n);
+  await b.act(1, "start");
+  await b.crash(6);
+  const seen = await b.stay(7);
+  assert.deepEqual([isFull(seen), ids(seen).length], [true, 5]);
+  assert.equal(ids(await b.stay(6)).at(-1), "6-6");
+  await b.leave(6);
+  assert.equal(ids(await b.stay(7)).at(-1), "7-7");
 });

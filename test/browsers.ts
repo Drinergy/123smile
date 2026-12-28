@@ -6,7 +6,6 @@ import puppeteer, { type Browser, type Page } from "puppeteer-core";
 
 const SITE = "http://localhost:3100";
 const running: ChildProcess[] = [];
-let browser: Browser;
 
 const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: "http://localhost:54321", NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "test" };
 const run = (args: string[]) => spawn(process.execPath, args, { env, stdio: ["ignore", "inherit", "inherit"] });
@@ -17,21 +16,31 @@ before(async () => {
   if (!process.env.BUILT) assert.equal(await new Promise((done) => run([next, "build"]).on("exit", done)), 0, "build");
   running.push(run(["test/standin.ts"]), run([next, "start", "-p", "3100"]));
   for (const url of [SITE, "http://localhost:54321/back/-"]) for (let i = 0; i < 100 && !(await fetch(url).catch(() => null)); i++) await pause(100);
-  browser = await puppeteer.launch({
-    channel: "chrome",
-    args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--mute-audio", "--disable-renderer-backgrounding", "--disable-background-timer-throttling", "--disable-backgrounding-occluded-windows"],
-  });
 });
-after(async () => {
-  await browser?.close();
-  running.forEach((child) => child.kill());
-});
+after(() => running.forEach((child) => child.kill()));
+
+const browsers = new WeakMap<TestContext, Promise<Browser>>();
+/** Each test has its own Chrome. Several booths counting in the same one starve each other of video. */
+function chrome(t: TestContext) {
+  if (!browsers.has(t)) {
+    const opened = puppeteer.launch({ channel: "chrome", args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--mute-audio", "--disable-renderer-backgrounding", "--disable-background-timer-throttling", "--disable-backgrounding-occluded-windows"] });
+    browsers.set(t, opened);
+    t.after(async () => (await opened).close());
+  }
+  return browsers.get(t)!;
+}
 
 /** A separate person: their own storage, and a camera that shows one flat color. */
-async function person(t: TestContext, color: string, prepare?: () => void) {
-  const context = await browser.createBrowserContext();
-  t.after(() => context.close()); // Or its video keeps the computer busy during the other tests.
+async function person(t: TestContext, color: string, prepare?: string | (() => void)) {
+  const context = await (await chrome(t)).createBrowserContext();
   const page = await context.newPage();
+  await page.evaluateOnNewDocument(() => {
+    const RealAudio = window.Audio;
+    const sounds: HTMLAudioElement[] = [];
+    window.Audio = class extends RealAudio { constructor() { super(); sounds.push(this); } };
+    const heard = (sound: HTMLAudioElement) => !sound.paused && !sound.muted && (sound.srcObject as MediaStream | null)?.getAudioTracks().some((track) => track.readyState === "live" && !track.muted);
+    Object.assign(window, { voices: () => sounds.filter(heard).length });
+  });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push((error as Error).message));
   page.on("dialog", (dialog) => void dialog.accept());
@@ -53,7 +62,7 @@ async function person(t: TestContext, color: string, prepare?: () => void) {
       return new MediaStream([...canvas.captureStream(30).getVideoTracks(), ...stream.getAudioTracks()]);
     };
   }, color);
-  if (prepare) await page.evaluateOnNewDocument(prepare);
+  if (prepare) await page.evaluateOnNewDocument(prepare as () => void);
   return Object.assign(page, { errors });
 }
 
@@ -101,6 +110,8 @@ const until = async <T>(get: () => Promise<T>, good: (value: T) => boolean, mess
   assert.ok(good(value), `${message}: ${JSON.stringify(value)?.slice(0, 200)}`);
   return value;
 };
+/** How many other people this page is playing the voice of. */
+const voices = (page: Page) => page.evaluate(() => (window as unknown as { voices: () => number }).voices());
 const seats = (page: Page) => page.$$eval(".seat:not(.empty)", (all) => all.length);
 const canStart = (page: Page) => page.evaluate(() => [...document.querySelectorAll("button")].some((button) => button.innerText.startsWith("Start")));
 
@@ -185,8 +196,18 @@ describe("booth", { concurrency: 6 }, () => {
     await openBooth(page, "Mara", "one", false);
     await press(page, "Start now");
     await tap(page);
-    await press(page, "Save photos");
+    const saved = await page.waitForFunction(() => {
+      const button = [...document.querySelectorAll("button")].find((button) => button.innerText.trim() === "Save photos");
+      if (!button) return false;
+      const names: string[] = [];
+      const real = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function () { names.push(this.download); real.call(this); };
+      button.click();
+      button.click();
+      return names;
+    }, { timeout: 20_000 });
     await shows(page, "Yours to keep");
+    assert.equal(((await saved.jsonValue()) as string[]).length, 1, "a double tap saves once");
     const back = async () => {
       await page.evaluate(() => history.back()).catch(() => {}); // The page may go before it can answer.
       await page.waitForFunction(() => !document.querySelector(".reveal"), { timeout: 5000 });
@@ -281,15 +302,45 @@ describe("booth", { concurrency: 6 }, () => {
     await press(mara, "Start with 3");
     await Promise.all([jo, mara].map((page) => page.waitForSelector(ready)));
     // Lola has no line either, so she may come in a moment later.
-    await Promise.all([jo.waitForFunction(() => document.querySelector(".beat")?.textContent === "1", { timeout: 4000, polling: 20 }), tap(mara)]);
+    // What counts is that Jo is counting before the photo, not that a busy computer catches the one second of "1".
+    await Promise.all([jo.waitForFunction(() => /^([123]|Smile!)$/.test(document.querySelector(".beat")?.textContent ?? ""), { timeout: 20_000, polling: 20 }), tap(mara)]);
     for (const page of all) await until(() => photos(page), (list) => list.length === 3, "three photos", 30_000);
   });
 
-  test("someone who gives up their seat but keeps the call open gets no more video", async (t) => {
+  test("nobody misses a photo when a live line dies without anyone noticing", async (t) => {
+    const mortal = () => {
+      const Real = window.WebSocket;
+      const dead = () => (window as unknown as { dead?: boolean }).dead;
+      window.WebSocket = class extends Real {
+        constructor(...args: ConstructorParameters<typeof Real>) {
+          super(...args);
+          this.addEventListener("message", (event) => dead() && event.stopImmediatePropagation());
+        }
+        send(data: Parameters<WebSocket["send"]>[0]) { if (!dead()) super.send(data); }
+      };
+    };
+    const [mara, jo] = await Promise.all([person(t, "#c22", mortal), person(t, "#2a2")]);
+    const url = await openBooth(mara, "Mara", "two");
+    await stepIn(jo, url, "Jo");
+    await live(jo, ".people", 2);
+    await press(mara, "Start with 2");
+    await Promise.all([mara, jo].map((page) => page.waitForSelector(ready)));
+    await mara.evaluate(() => void Object.assign(window, { dead: true }));
+    for (const page of [mara, jo]) { // Once she can't tell them, once she isn't told.
+      const flashes = [mara, jo].map((page) => page.waitForFunction(() => document.querySelector(".beat")?.textContent === "Smile!", { timeout: 12_000, polling: 20 }));
+      await tap(page);
+      await Promise.all(flashes);
+      await pause(1000);
+    }
+    for (const page of [mara, jo]) await until(() => photos(page), (list) => list.length === 4, "four photos", 20_000);
+  });
+
+  test("someone who gives up their seat but keeps the call open is neither shown, heard nor sent anything", async (t) => {
     const [mara, jo] = await Promise.all(["#c22", "#2a2"].map((color) => person(t, color)));
     const url = await openBooth(mara, "Mara");
     await stepIn(jo, url, "Jo");
     await live(jo, ".people", 2);
+    await until(() => voices(mara), (n) => n === 1, "Mara hears Jo");
     // A changed page: it leaves the booth in the database, but never says so or hangs up.
     const me = await jo.evaluate(() => {
       Object.defineProperty(document, "hidden", { value: true, configurable: true });
@@ -304,7 +355,105 @@ describe("booth", { concurrency: 6 }, () => {
     const before = await frames();
     await pause(1500);
     const after = await frames();
+    assert.equal(await voices(mara), 0);
     assert.equal(after.filter((n, i) => n > before[i]).length, 1, `only Jo's own camera still moves: ${before} then ${after}`);
+  });
+
+  test("whichever note between two browsers gets lost, they still connect", async (t) => {
+    const losing = (kind: string) => `{
+      const real = window.fetch;
+      let lost = false;
+      window.fetch = async (input, init) => {
+        const response = await real(input, init);
+        if (lost || !String(input).endsWith("take_notes") || !(await response.clone().text()).includes('"${kind}"')) return response;
+        lost = true;
+        throw new TypeError("lost");
+      };
+    }`;
+    await Promise.all(["hi", "offer", "answer"].map(async (kind) => {
+      const [mara, jo] = await Promise.all([person(t, "#c22", losing(kind)), person(t, "#2a2", losing(kind))]);
+      await stepIn(jo, await openBooth(mara, "Mara"), "Jo");
+      await live(jo, ".people", 2);
+      await live(mara, ".people", 2);
+    }));
+  });
+
+  test("an endless clip from a changed page doesn't cost the others the video", async (t) => {
+    const [mara, jo] = await Promise.all([person(t, "#c22"), person(t, "#2a2")]);
+    const url = await openBooth(mara, "Mara", "one");
+    await stepIn(jo, url, "Jo");
+    await live(mara, ".people", 2);
+    await jo.evaluate(async () => {
+      const Real = window.MediaRecorder;
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d")!;
+      const drawing = setInterval(() => ctx.fillRect(0, 0, Math.random() * 300, 100), 500);
+      const recorder = new Real(canvas.captureStream(), { mimeType: "video/webm" });
+      const long = new Promise<Blob>((resolve) => (recorder.ondataavailable = (event) => resolve(event.data)));
+      recorder.start();
+      await new Promise((resolve) => setTimeout(resolve, 35_000));
+      recorder.stop();
+      clearInterval(drawing);
+      const data = await long;
+      window.MediaRecorder = class extends Real {
+        set ondataavailable(tell: ((event: BlobEvent) => void) | null) { super.ondataavailable = () => tell?.({ data } as BlobEvent); }
+      };
+    });
+    await press(mara, "Start with 2");
+    await jo.waitForSelector(ready);
+    await tap(mara);
+    await mara.waitForSelector(".reveal");
+    await mara.waitForSelector(".film", { timeout: 22_000 });
+  });
+
+  test("a clip that won't play is replaced by what was seen live", async (t) => {
+    const broken = () => {
+      window.MediaRecorder = class extends MediaRecorder {
+        set ondataavailable(tell: ((event: BlobEvent) => void) | null) { super.ondataavailable = () => tell?.({ data: new Blob(["not a video"], { type: "video/webm" }) } as BlobEvent); }
+      };
+    };
+    const [mara, jo] = await Promise.all([person(t, "#c22"), person(t, "#2a2", broken)]);
+    const url = await openBooth(mara, "Mara", "one", false);
+    await stepIn(jo, url, "Jo");
+    await live(mara, ".people", 1);
+    await press(mara, "Start with 2");
+    await tap(mara);
+    await mara.waitForSelector(".film video", { timeout: 40_000 });
+    await live(mara, ".film", 1);
+  });
+
+  test("a phone that only plays videos loaded during a tap still makes the video", async (t) => {
+    const saving = () => {
+      const { play, load } = HTMLMediaElement.prototype;
+      const allowed = new WeakSet<HTMLMediaElement>();
+      let tapping = false;
+      addEventListener("click", () => {
+        tapping = true;
+        setTimeout(() => (tapping = false));
+      }, true);
+      HTMLMediaElement.prototype.load = function () {
+        if (tapping) allowed.add(this);
+        load.call(this);
+      };
+      HTMLMediaElement.prototype.play = function () {
+        return this.srcObject || tapping || allowed.has(this) ? play.call(this) : Promise.reject(new DOMException("No tap", "NotAllowedError"));
+      };
+    };
+    const [page, jo] = await Promise.all([person(t, "#c22", saving), person(t, "#2a2")]);
+    await stepIn(jo, await openBooth(page, "Mara", "one"), "Jo");
+    await live(page, ".people", 2);
+    await press(page, "Start with 2");
+    await tap(page);
+    await page.waitForSelector(".film video", { timeout: 40_000 });
+    await page.waitForSelector(".film.paused");
+    await page.click(".film");
+    await live(page, ".film", 1);
+
+    await until(() => photos(jo), (list) => list.length === 2, "both photos");
+    await page.reload();
+    await shows(page, "We couldn’t put your video together", 40_000); // No tap yet since the reload.
+    await press(page, "Try again");
+    await page.waitForSelector(".film video", { timeout: 40_000 });
   });
 
   test("a layout picked before the page is ready still counts", async (t) => {

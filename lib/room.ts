@@ -1,5 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { isFull, newCode, type Booth, type LayoutId } from "./booth";
+import { framesOf, MAX_PEOPLE, newCode, type Booth, type LayoutId } from "./booth";
 import { myId, mySecret } from "./me";
 import { ask, wireTo } from "./wire";
 
@@ -23,12 +23,14 @@ function mark(booth: Booth) {
   return { ...booth, round: { ...booth.round, saved: marked.saved ? [...saved, myId()] : saved } };
 }
 
+const shooting = ({ round, layout }: Booth) => !!round && round.shots.length < framesOf(layout);
+
 const kept = new Map<string, Booth | null>();
 const plain = (booth: Booth) => JSON.stringify({ ...booth, now: 0 });
 function keep(code: string, answer: Booth | null) {
   const old = kept.get(code);
-  // A booth ends after a day, but whoever is still looking at their photos may save them.
-  const next = answer ? mark(answer) : (old?.round?.cast.some((p) => p.id === myId()) ? { ...old, people: [], hostId: "" } : null);
+  // A booth ends after a day, but whoever is looking at their finished photos may still save them.
+  const next = answer ? mark(answer) : (old?.round?.cast.some((p) => p.id === myId()) && !shooting(old) ? { ...old, people: [], hostId: "" } : null);
   // Answers can arrive out of order.
   if (next && old && (next.version < old.version || (next.version === old.version && next.now < old.now) || plain(next) === plain(old))) return;
   if (next === old) return;
@@ -56,9 +58,10 @@ async function talk(code: string, name: string, args: object = {}) {
   try {
     const booth = await ask<Booth | null>(name, { p_code: code, ...args });
     const took = Date.now() - asked;
-    if (booth && took < quickest) {
-      quickest = took;
-      ahead = Math.round(booth.now - (asked + took / 2));
+    if (booth) {
+      const offset = Math.round(booth.now - (asked + took / 2));
+      // Each is right to within half its trip. Further apart than that, and this device's clock was changed.
+      if (took < quickest || Math.abs(offset - ahead) > (took + quickest) / 2 + 1) [quickest, ahead] = [took, offset];
     }
     reach(true);
     keep(code, booth);
@@ -98,16 +101,18 @@ export async function act(code: string, what: "start" | "clear" | "tap" | "saved
     kept.set(code, mark(old));
     changed();
   }
-  // Sent twice, these could take the next photo or clear the next set. The page catches up and the person can press again.
+  // The page catches up and the person can press again.
   const once = what === "start" || what === "clear" || what === "tap";
   const about = what.slice(-5) === "saved" ? "saved" : what.slice(0, 7);
   const turn = (asked.get(about) ?? 0) + 1;
   asked.set(about, turn);
+  // What the person was looking at. Anything that arrives too late for it changes nothing.
+  const seen = { p_what: what, p_at: old?.round?.at ?? 0, ...(what === "tap" && { p_shots: old?.round?.shots.length }) };
   for (let tries = 0; tries < (once ? 1 : 4); tries++) {
     if (tries) await pause(500 * 2 ** (tries - 1)); // The page says it is reconnecting.
     if (asked.get(about) !== turn) return; // They changed their mind since.
     try {
-      return void (await change(code, "act", { p_what: what }));
+      return void (await change(code, "act", seen));
     } catch {}
   }
 }
@@ -146,8 +151,11 @@ export function useBooth(code: string, seat: Seat | null): Booth | null | undefi
       try {
         const mySeat = latest.current;
         const booth = await (how === "stay" && mySeat ? stay(code, mySeat) : talk(code, "read_booth"));
+        const inside = booth?.people.some((p) => p.id === myId());
         // Losing the connection for a while gives the seat away.
-        if (how === "look" && booth && latest.current && !isFull(booth) && !booth.people.some((p) => p.id === myId())) next = "stay";
+        if (how === "look" && booth && latest.current && booth.people.length < MAX_PEOPLE && !inside) next = "stay";
+        // The others were never told, so tell them again.
+        if (inside && booth?.round && booth.round.at === marked?.at && booth.round.saved.includes(myId()) !== marked.saved) act(code, marked.saved ? "saved" : "unsaved");
       } catch {} // Tried again below.
       busy = false;
       const then = next;
@@ -161,7 +169,13 @@ export function useBooth(code: string, seat: Seat | null): Booth | null | undefi
     const offs = [wire.ready(() => run("stay")), wire.on("booth", () => run("look")), wire.on("left", () => setTimeout(run, 1500, "look"))];
     let last = Date.now();
     const beat = setInterval(() => {
-      if (reachable && wire.live() && Date.now() - last < BEAT_MS) return; // Without the line, nobody says when to look.
+      if (reachable && wire.live() && Math.abs(Date.now() - last) < BEAT_MS) {
+        // A line can be dead before anyone notices, and a missed photo can't be taken again.
+        const booth = kept.get(code);
+        if (booth && shooting(booth)) run("look");
+        return;
+      }
+      // Without the line, nobody says when to look.
       last = Date.now();
       run("stay");
     }, RETRY_MS);

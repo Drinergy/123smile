@@ -7,7 +7,7 @@
     "start": "next start",
     "test": "node --test lib/*.test.ts test/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "test:browsers": "node --test test/browsers.ts",
+    "test:browsers": "node --test --test-force-exit test/browsers.ts",
     "standin": "node test/standin.ts"
   },
   "dependencies": {

@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { FIRST_THEME, LAYOUTS, phaseAt, roundSeconds, slotSize, type Booth, type Phase, type Round } from "@/lib/booth";
+import { FIRST_THEME, framesOf, phaseAt, roundSeconds, slotSize, type Booth, type Phase, type Round } from "@/lib/booth";
 import { captureKey, capturesOf, clipKey, saveCapture, spareKey, useCaptures, type Captures, lostToReload, rememberTaken } from "@/lib/captures";
 import { BARE, matrixOf, type Design } from "@/lib/design";
 import { AT_ONCE, filmSheet, joinClips, printSheet, recordingType, saveFiles } from "@/lib/keepsakes";
 import { act, now } from "@/lib/room";
 import { takePhoto } from "@/lib/useCamera";
 import { GroupFrame, Icon, Scraps, Sheet, Shutter, Ticks } from "./art";
-import { DecoratedSheet, Editor, LookFilters } from "./Editor";
+import { DecoratedSheet, Editor, LookFilters, type Low } from "./Editor";
 import { Video } from "./Video";
 import { CameraProblem, MicButton, TurnOn, type Camera, type VideoRef } from "./Viewfinder";
 
@@ -31,7 +31,10 @@ function usePhase(round: Round, frames: number) {
   return phase;
 }
 
-/** Films a camera until stopped. Undefined when this browser can't. */
+/**
+ * Films a camera until stopped. Undefined when this browser can't.
+ * shortcut: turning a phone mid-count freezes the rest of that one clip, use avc3 once iPhones play it (webm can, but takes four times the work)
+ */
 function record(stream: MediaStream, keep: (clip: Blob) => void, type = recordingType) {
   if (typeof MediaRecorder === "undefined") return;
   const recorder = new MediaRecorder(stream, { mimeType: type() });
@@ -42,17 +45,28 @@ function record(stream: MediaStream, keep: (clip: Blob) => void, type = recordin
   };
 }
 
+/** Films someone for as long as it is on the page, so one person's connection never cuts another's clip short. */
+function Filming({ stream, round, clip }: { stream: MediaStream; round: string; clip: string }) {
+  useEffect(
+    () =>
+      record(stream, (data) => {
+        const had = capturesOf(round).get(clip);
+        if (!(had instanceof Blob) || had.size < data.size) saveCapture(round, clip, data); // A dropped connection leaves two pieces.
+      }, spareType),
+    [stream, round, clip],
+  );
+  return null;
+}
+
 /** Live video changes size with the connection, which breaks an mp4 halfway. */
 const spareType = () => (MediaRecorder.isTypeSupported("video/webm") ? "video/webm" : recordingType());
-
-const framesOf = (booth: Booth) => LAYOUTS.find((l) => l.id === booth.layout)!.frames;
 
 type Props = { booth: Booth; round: Round; me: string; camera: Camera; video: VideoRef; videos: ReadonlyMap<string, MediaStream> };
 
 export function Shoot({ booth, round, me, camera, video, videos }: Props) {
   const { stream } = camera;
   const { cast } = round;
-  const frames = framesOf(booth);
+  const frames = framesOf(booth.layout);
   const { frame, beat } = usePhase(round, frames);
   const id = `${booth.code}-${round.at}`;
   const captures = useCaptures(id);
@@ -87,11 +101,6 @@ export function Shoot({ booth, round, me, camera, video, videos }: Props) {
   useEffect(() => {
     if (rolling && stream) return record(stream, (clip) => saveCapture(id, clipKey(me, frame), clip));
   }, [rolling, frame, stream, id, me]);
-  useEffect(() => {
-    if (!rolling || !seenKey) return;
-    const stops = seenKey.split(",").map((other) => record(videos.get(other)!, (clip) => saveCapture(id, spareKey(clipKey(other, frame)), clip), spareType));
-    return () => stops.forEach((stop) => stop?.());
-  }, [rolling, frame, videos, seenKey, id]);
 
   // Nobody expects to be on camera while they look at their photos. The waiting room turns it back on.
   const { pause } = camera;
@@ -115,6 +124,7 @@ export function Shoot({ booth, round, me, camera, video, videos }: Props) {
   const over = cast.map((p, i) => (p.id === me && !stream ? <TurnOn key={p.id} camera={camera} small={cast.length > 1} /> : stills[i]));
   return (
     <main className="shoot">
+      {rolling && seen.map((other) => <Filming key={other} stream={videos.get(other)!} round={id} clip={spareKey(clipKey(other, frame))} />)}
       <h1 ref={heading} tabIndex={-1} className="sr-only">Taking your photos</h1>
       {/* Covers the screen, and anyone's tap counts for everyone. Stays while counting, so it keeps keyboard focus for the next photo. */}
       <button
@@ -135,12 +145,13 @@ export function Shoot({ booth, round, me, camera, video, videos }: Props) {
         </p>
         <p className="tally">Photo {frame + 1} of {frames}</p>
         <p className="sr-only" aria-live="assertive">{beat === "smile" ? "Smile!" : typeof beat === "number" && beat}</p>
+        {/* Takes the place of the pose idea, so it is on screen on small phones too. */}
+        {(cast.length > 1 || !stream) && <CameraProblem camera={camera} />}
         <p className="idea" role="status">
           <span className="sr-only">Photo {frame + 1} of {frames}. </span>
-          {!stream ? "Your paper double’s got this." : beat === "look" ? (frame + 1 < frames ? "Nice one." : "That’s all of them.") : (cast.length === 1 ? ONE_CAMERA_IDEAS : POSE_IDEAS)[frames === 1 ? 0 : frame === frames - 1 ? 5 : frame]}
+          {!stream ? "Your paper double’s on." : beat === "look" ? (frame + 1 < frames ? "Nice one." : "That’s all of them.") : (cast.length === 1 ? ONE_CAMERA_IDEAS : POSE_IDEAS)[frames === 1 ? 0 : frame === frames - 1 ? 5 : frame]}
         </p>
         <p className={beat === "ready" ? "go" : "go counting"} aria-hidden="true"><span className="button red">Tap anywhere</span></p>
-        <CameraProblem camera={camera} />
       </div>
       <div className="developing" aria-hidden="true">
         <Sheet
@@ -166,11 +177,10 @@ function Reveal({ booth, round, me, captures, photos, heading, mic }: RevealProp
   const isHost = booth.hostId === me;
   const [design, setDesign] = useDesign(booth, round);
   const [editing, setEditing] = useState(false);
+  const low = useRef<Low>(new Map());
   const asking = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (!editing) return;
-    act(booth.code, "decorating");
-    return () => void act(booth.code, "decorated");
+    act(booth.code, editing ? "decorating" : "decorated"); // The second also after a crash with the editor open.
   }, [editing, booth.code]);
   // The file is redrawn once they finish, not on every nudge.
   const [printed, setPrinted] = useState(design);
@@ -228,6 +238,7 @@ function Reveal({ booth, round, me, captures, photos, heading, mic }: RevealProp
           photos={photos}
           design={design}
           onChange={setDesign}
+          low={low.current}
           mic={mic}
           onDone={() => {
             if (!same(design, printed)) act(booth.code, "unsaved");
@@ -312,16 +323,13 @@ function Keepsakes({ booth, round, me, captures, photos, design, onDecorate, pri
   useEffect(() => setWhere(""), [design]);
   const [playing, setPlaying] = useState(() => !matchMedia("(prefers-reduced-motion: reduce)").matches);
 
-  const frames = framesOf(booth);
+  const frames = framesOf(booth.layout);
   const clips = Array.from({ length: frames }, (_, n) =>
-    round.cast.map((p) => {
-      const clip = captures.get(clipKey(p.id, n)) ?? captures.get(spareKey(clipKey(p.id, n)));
-      return clip instanceof Blob ? clip : undefined;
-    }),
+    round.cast.map((p) => [captures.get(clipKey(p.id, n)), captures.get(spareKey(clipKey(p.id, n)))].filter((clip) => clip instanceof Blob)),
   );
   // Better to start once, with everyone's own clips, than to start over as each one lands.
   const expecting = !waited && round.cast.some((p) => booth.people.some((b) => b.id === p.id) && clips.some((_, n) => captures.has(spareKey(clipKey(p.id, n))) && !captures.has(clipKey(p.id, n))));
-  const sizes = clips.flat().map((clip) => clip?.size);
+  const sizes = clips.flat().map((takes) => takes.map((clip) => clip.size).join("/"));
   const count = sizes.filter(Boolean).length;
   const stills = [...captures].filter(([, data]) => typeof data === "string").map(([key, data]) => `${key}:${(data as string).length}`);
   const sheet = () => source.current!.querySelector<HTMLElement>(".sheet")!;
@@ -338,15 +346,19 @@ function Keepsakes({ booth, round, me, captures, photos, design, onDecorate, pri
 
   const filmUrl = useObjectUrl(film?.value?.blob);
   useEffect(() => {
-    if (playing) player.current?.play().catch(() => {});
+    // A phone saving battery may only play it after a tap.
+    if (playing) player.current?.play().catch((error) => error.name === "NotAllowedError" && setPlaying(false));
     else player.current?.pause();
   }, [playing, filmUrl]);
 
   const file = (blob: Blob, what: string) => new File([blob], `123smile-${booth.code}-${what}.${blob.type.includes("png") ? "png" : blob.type.includes("mp4") ? "mp4" : "webm"}`, { type: blob.type.split(";")[0] });
   const photoFile = print?.value && file(print.value, "photos");
   const videoFile = film?.value && file(film.value.blob, "video");
+  const saving = useRef(false);
   const save = async (...files: File[]) => {
-    const how = await saveFiles(files);
+    if (saving.current) return; // A double tap.
+    saving.current = true;
+    const how = await saveFiles(files).finally(() => (saving.current = false));
     if (how === "cancelled") return;
     const other = files.length > 1 || !photoFile || !videoFile ? "" : `The ${files[0] === photoFile ? "video is" : "photos are"} still here if you want ${files[0] === photoFile ? "it" : "them"}.`;
     setWhere(`${how === "shared" ? "" : files.length > 1 ? "Check your downloads for two files. If one is missing, use the buttons above." : "Check your downloads."} ${other}`.trim());
@@ -361,7 +373,7 @@ function Keepsakes({ booth, round, me, captures, photos, design, onDecorate, pri
   const status = reloaded && !stills.length ? "This page was reloaded, so the photos and video are gone."
     : waiting ? `Your video takes about ${seconds} seconds. Keep this page open.`
     : saved ? ""
-    : noVideo && !filmFailed && photoFile ? `No video this time. ${stills.length ? "The clips didn’t come through." : "No cameras were on."}`
+    : noVideo && !filmFailed && photoFile ? "No video this time. No clips came through."
     : readyWords;
 
   return (
@@ -372,8 +384,9 @@ function Keepsakes({ booth, round, me, captures, photos, design, onDecorate, pri
         {!noVideo && (
           <div className="reveal-video">
             {filmUrl && film?.value ? (
+              // iPhones show nothing before it plays, unless it starts just past the beginning.
               <button type="button" className={playing ? "film" : "film paused"} aria-label={playing ? "Pause your moving strip" : "Play your moving strip"} onClick={() => setPlaying(!playing)}>
-                <video ref={player} src={filmUrl} style={{ aspectRatio: film.value.ratio }} muted loop playsInline />
+                <video ref={player} src={`${filmUrl}#t=0.001`} style={{ aspectRatio: film.value.ratio }} muted loop playsInline />
               </button>
             ) : (
               <Making key={`${design.theme} ${mustJoin}`} seconds={seconds}><DecoratedSheet design={{ ...BARE, theme: design.theme }} layout={booth.layout} photos={photos} /></Making>
@@ -443,8 +456,8 @@ function useObjectUrl(blob?: Blob) {
 
 /** For someone who came in after the count began. */
 export function Late({ booth, round, isHost }: Pick<Props, "booth" | "round"> & { isHost: boolean }) {
-  const { beat } = usePhase(round, framesOf(booth));
-  if (isHost && booth.away.length)
+  const { beat } = usePhase(round, framesOf(booth.layout));
+  if (isHost && round.shots.length && booth.away.length)
     return (
       <main className="notice">
         <h1>Hold the curtain.</h1>

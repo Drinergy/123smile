@@ -47,18 +47,27 @@ export function LookFilters() {
   );
 }
 
+/** How wide lettering is, as a share of its size. Measured small, because small emoji are the widest for their size. */
+function widthOf(words: string) {
+  const ctx = document.createElement("canvas").getContext("2d")!;
+  ctx.font = `700 10px ${getComputedStyle(document.documentElement).getPropertyValue("--hand")}, cursive`;
+  return ctx.measureText(words).width / 10;
+}
+
 const TABS = ["Frames", "Stickers", "Text", "Filters"] as const;
 type Tab = (typeof TABS)[number];
 const STEP = 2;
 
-type EditorProps = { booth: Booth; photos: (frame: number) => ReactNode[]; design: Design; onChange: (design: Design) => void; onDone: () => void; mic: ReactNode };
+/** What a short frame pushed up, for when a tall one is back. */
+export type Low = Map<number, { wanted: number; got: number }>;
+type EditorProps = { booth: Booth; photos: (frame: number) => ReactNode[]; design: Design; onChange: (design: Design) => void; onDone: () => void; mic: ReactNode; low: Low };
 
-export function Editor({ booth, photos, design, onChange, onDone, mic }: EditorProps) {
+export function Editor({ booth, photos, design, onChange, onDone, mic, low }: EditorProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const grab = useRef<{ by: Element; pointer: number; to: (x: number, y: number) => Partial<Item> } | null>(null);
-  const typing = useRef<number>(undefined); // The text whose undo step is already taken.
+  const typing = useRef<{ id: number; size: number }>(undefined); // The text whose undo step is already taken, and its size before that.
   const [tab, setTab] = useState<Tab>("Frames");
   const [past, setPast] = useState<Design[]>([]);
   const [picked, setPicked] = useState<number>();
@@ -84,7 +93,13 @@ export function Editor({ booth, photos, design, onChange, onDone, mic }: EditorP
   // Frames differ in height, so what was low on a tall one could be off the end of a short one.
   useEffect(() => {
     const size = paperSize();
-    const items = design.items.map((item) => settle(item, size));
+    const items = design.items.map((item) => {
+      const was = low.get(item.id);
+      const wanted = was?.got === item.y ? was.wanted : item.y;
+      const next = settle({ ...item, y: wanted }, size);
+      low.set(item.id, { wanted, got: next.y });
+      return next;
+    });
     if (JSON.stringify(items) !== JSON.stringify(design.items)) onChange({ ...design, items });
   }, [design.theme]);
 
@@ -125,14 +140,14 @@ export function Editor({ booth, photos, design, onChange, onDone, mic }: EditorP
       .sort((a, b) => Math.abs(a.y - middle) - Math.abs(b.y - middle));
     const id = Math.max(0, ...design.items.map((item) => item.id)) + 1;
     const nudge = ((id % 5) - 2) * 3;
-    const item = { ...made, id, x: (made.kind === "text" ? 50 : ((photo.x - paper.left) / paper.width) * 100) + nudge, y: ((photo.y - paper.top) / paper.width) * 100 - size.top + nudge, size: made.kind === "text" ? fitWords(made.words, 12) : 26, turn: made.kind === "text" ? -4 : 0 } as Item;
+    const item = { ...made, id, x: (made.kind === "text" ? 50 : ((photo.x - paper.left) / paper.width) * 100) + nudge, y: ((photo.y - paper.top) / paper.width) * 100 - size.top + nudge, size: made.kind === "text" ? fitWords(widthOf(made.words), 12) : 26, turn: made.kind === "text" ? -4 : 0 } as Item;
     remember();
     onChange({ ...design, items: [...design.items, settle(item, size)] });
     setPicked(id);
     say(`${nameOf(item)} added`);
   };
   const remove = (item: Item) => {
-    if (typing.current !== item.id) remember();
+    if (typing.current?.id !== item.id) remember();
     typing.current = undefined;
     onChange({ ...design, items: design.items.filter((other) => other !== item) });
     setPicked(undefined);
@@ -239,7 +254,7 @@ export function Editor({ booth, photos, design, onChange, onDone, mic }: EditorP
       <Choice legend="Frame" name="theme" options={THEMES} value={design.theme} onChange={(theme) => (remember(), onChange({ ...design, theme }))} swatch={(id) => <i className={`swatch theme-${id}`} />} />
     ),
     Stickers: (
-      <div className="tray">
+      <div className="tray" onKeyDown={(event) => selected && press(event, selected)}>
         {Object.entries(STICKERS).map(([art, { label }]) => (
           <button key={art} type="button" aria-label={`Add ${label.toLowerCase()}`} onClick={() => add({ kind: "sticker", art })}><StickerArt art={art} /></button>
         ))}
@@ -268,10 +283,11 @@ export function Editor({ booth, photos, design, onChange, onDone, mic }: EditorP
             const words = event.target.value;
             if (!text) return setDraft(words);
             if (!words.trim()) return setBlank(words);
-            if (typing.current !== text.id) remember();
-            typing.current = text.id;
+            const { size } = typing.current?.id === text.id ? typing.current : text;
+            if (typing.current?.id !== text.id) remember();
+            typing.current = { id: text.id, size };
             setBlank(undefined);
-            edit(text.id, { words, size: fitWords(words, text.size) });
+            edit(text.id, { words, size: fitWords(widthOf(words), size) });
           }}
           onBlur={() => {
             if (text && blank !== undefined) remove(text);
@@ -328,6 +344,7 @@ export function Editor({ booth, photos, design, onChange, onDone, mic }: EditorP
                 aria-label={`${nameOf(item)}. Arrow keys move it.`}
                 aria-pressed={item === selected}
                 onFocus={() => item !== selected && pick(item)}
+                onClick={(event) => event.currentTarget.focus()} // Safari doesn't by itself.
                 onPointerDown={(event) => holdItem(event, item)}
                 onPointerMove={(event) => drag(event, item)}
                 onLostPointerCapture={drop}

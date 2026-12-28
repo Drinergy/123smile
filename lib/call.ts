@@ -64,6 +64,7 @@ type Tracks = [mic: MediaStreamTrack | null, camera: MediaStreamTrack | null];
 const ICE = [{ urls: "stun:stun.cloudflare.com:3478" }]; // Tells each browser its public address, so most can connect directly.
 const GATHER_MS = 2500; // A blocked network can take a minute to give up on one route. The quick ones are enough.
 const CHECK_MS = 20_000;
+const GREET_MS = 3000;
 const LOOK_MS = 3000; // Without the live line. A call takes three notes, so every CHECK_MS is too slow.
 const LATE_MS = 15_000;
 
@@ -82,9 +83,10 @@ export function useCall(code: string, me: string, seated: string[], sharing: Sha
   const sending = useRef<Tracks>([mic, camera]);
   const current = useRef({ seated, sharing });
   const update = useRef(() => {});
-  /** Only people everyone can see inside get this person's voice and video. */
+  /** Only people shown inside get this person's voice and video, and are heard. */
   const give = (id: string, pc: RTCPeerConnection) => {
     const seen = current.current.seated.includes(id);
+    peers.current.get(id)!.audio.muted = !seen;
     return Promise.all(pc.getSenders().map((sender, i) => sender.replaceTrack(seen ? sending.current[i] : null)));
   };
   useEffect(() => void (current.current = { seated, sharing }));
@@ -194,7 +196,7 @@ export function useCall(code: string, me: string, seated: string[], sharing: Sha
       if (note.type === "hi") {
         if (note.again && all.get(from)?.pc.connectionState === "connected") return;
         if (me < from) call(from).catch(none);
-        else if (!all.has(from) || !note.again) hi(from, true);
+        else hi(from, true);
       } else if (note.type === "offer") answer(from, String(note.n), note.sdp).catch(none);
       else {
         const peer = all.get(from);
@@ -208,7 +210,10 @@ export function useCall(code: string, me: string, seated: string[], sharing: Sha
       taking = true;
       do {
         more = false;
-        const notes = await ask<Heard[]>("take_notes", mine).catch(() => []);
+        const notes = await ask<Heard[]>("take_notes", mine).catch(() => {
+          hi(null, true); // They may be gone from the database with the answer, so start over.
+          return [];
+        });
         if (!over) notes.forEach(hear);
       } while (more && !over);
       taking = false;
@@ -216,6 +221,8 @@ export function useCall(code: string, me: string, seated: string[], sharing: Sha
 
     let over = false;
     let met = false;
+    /** For when a note was lost. */
+    const greetMissing = () => !over && current.current.seated.some((id) => id !== me && !all.has(id)) && hi(null, true);
     const offs = [
       wire.on("note", () => take()),
       onCapture(prints.offerAll),
@@ -231,6 +238,7 @@ export function useCall(code: string, me: string, seated: string[], sharing: Sha
       const now = early;
       early = [];
       now.forEach(hear);
+      setTimeout(greetMissing, GREET_MS); // Someone who comes back may say hi before they have their seat again, and nobody gets it.
     };
     // Someone whose connection dropped for a moment gets until the second check to come back. Nobody without a seat keeps listening.
     const gone = new Set<string>();
@@ -244,7 +252,7 @@ export function useCall(code: string, me: string, seated: string[], sharing: Sha
         else gone.add(id);
       }
       take();
-      if (seated.some((id) => id !== me && !all.has(id))) hi(null, true); // A note may have been lost.
+      greetMissing();
     }, CHECK_MS);
     const look = setInterval(() => {
       if (wire.live()) return;
@@ -253,7 +261,11 @@ export function useCall(code: string, me: string, seated: string[], sharing: Sha
       take();
     }, LOOK_MS);
     // After a reload, browsers keep sound off until the person taps or types.
-    const unlock = () => all.forEach(({ audio }) => audio.paused && audio.srcObject && audio.play().catch(none));
+    const unlock = () => {
+      all.forEach(({ audio }) => audio.paused && audio.srcObject && audio.play().catch(none));
+      // An iPhone saving battery keeps the others' picture still too.
+      document.querySelectorAll<HTMLVideoElement>("video.mirror").forEach((video) => video.paused && video.play().catch(none));
+    };
     addEventListener("pointerup", unlock);
     addEventListener("keydown", unlock);
     return () => {
@@ -273,6 +285,7 @@ export function useCall(code: string, me: string, seated: string[], sharing: Sha
   const missing = inside ? seated.filter((id) => id !== me && !connected.includes(id)).join() : "";
   const [late, setLate] = useState("");
   useEffect(() => {
+    setLate((old) => old.split(",").filter((id) => missing.split(",").includes(id)).join()); // Whoever got through starts over.
     if (!missing) return;
     const timer = setTimeout(() => setLate(missing), LATE_MS);
     return () => clearTimeout(timer);
