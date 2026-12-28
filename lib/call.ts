@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { onCapture } from "./captures";
 import { sharePrints, type Sharing } from "./share";
-import { server, wireTo } from "./wire";
+import { myId, mySecret } from "./me";
+import { ask, wireTo } from "./wire";
 
 export const MIC = { echoCancellation: true, noiseSuppression: true };
 
@@ -56,20 +57,27 @@ export function useMic() {
 
 export type Mic = ReturnType<typeof useMic>;
 
-type Note = { from: string; to?: string; n?: string } & ({ type: "hi"; again?: boolean } | { type: "bye" } | { type: "offer" | "answer"; sdp: string });
-type Peer = { pc: RTCPeerConnection; n: string; audio: HTMLAudioElement };
+type Note = { n?: string } & ({ type: "hi"; again?: boolean } | { type: "offer" | "answer"; sdp: string });
+type Peer = { pc: RTCPeerConnection; n: string; audio: HTMLAudioElement; video?: MediaStream; since: number };
 type Tracks = [mic: MediaStreamTrack | null, camera: MediaStreamTrack | null];
 
+const ICE = [{ urls: "stun:stun.cloudflare.com:3478" }]; // Tells each browser its public address, so most can connect directly.
 const GATHER_MS = 2500; // A blocked network can take a minute to give up on one route. The quick ones are enough.
+const CHECK_MS = 20_000;
+const LOOK_MS = 3000; // Without the live line. A call takes three notes, so every CHECK_MS is too slow.
+const LATE_MS = 15_000;
+
+const none = () => {}; // Closed while connecting, or offline. The next check says hi again.
 
 /**
  * Live voice and video between everyone inside, one direct connection for each pair, which also carries their photos and clips.
- * Returns the others' video. `seated` is everyone in the booth: a call from anyone else waits until they have a seat, so nobody listens in unseen.
+ * They find each other through notes in the database, which only gives them to people with a seat and vouches for who wrote them.
+ * Returns the others' video, and who can't be reached.
  */
-// shortcut: ids are not proven, so someone with the code could pose as a seated person. Add sign-in if booths ever hold more than a day's fun.
 export function useCall(code: string, me: string, seated: string[], sharing: Sharing, mic: MediaStreamTrack | null, camera: MediaStreamTrack | null) {
   const inside = seated.includes(me);
   const [videos, setVideos] = useState<ReadonlyMap<string, MediaStream>>(new Map());
+  const [connected, setConnected] = useState<readonly string[]>([]);
   const peers = useRef(new Map<string, Peer>());
   const sending = useRef<Tracks>([mic, camera]);
   const current = useRef({ seated, sharing });
@@ -80,19 +88,22 @@ export function useCall(code: string, me: string, seated: string[], sharing: Sha
   useEffect(() => {
     sending.current = [mic, camera];
     // Every connection has room for both from the start, so turning one on needs no new connection.
-    for (const { pc } of peers.current.values()) pc.getSenders().forEach((sender, i) => sender.replaceTrack(sending.current[i]).catch(() => {}));
+    for (const { pc } of peers.current.values()) pc.getSenders().forEach((sender, i) => sender.replaceTrack(sending.current[i]).catch(none));
   }, [mic, camera]);
 
   useEffect(() => {
     if (!inside || typeof RTCPeerConnection === "undefined") return;
     const all = peers.current;
     const wire = wireTo(code);
-    const post = (note: Note) => wire.send("call", note);
+    const mine = { p_code: code, p_me: myId(), p_secret: mySecret() };
+    const post = async (to: string | null, note: Note) => {
+      await ask("send_note", { ...mine, p_to: to, p_note: note });
+      if (to) wire.whisper(to, "note");
+      else wire.send("note");
+    };
+    const hi = (to: string | null, again = false) => post(to, { type: "hi", again }).catch(none);
     const prints = sharePrints(() => current.current.sharing);
-    const waiting = new Map<string, Note>();
-    let iceServers: RTCIceServer[] = [];
 
-    const ignore = () => {}; // Closed while connecting. Whoever comes back says hi again.
     /** More people means smaller places, so everyone sends less. The photos come from each person's own camera at full size. */
     const resize = () => {
       const smaller = all.size > 3 ? 3 : all.size > 1 ? 2 : 1;
@@ -101,8 +112,14 @@ export function useCall(code: string, me: string, seated: string[], sharing: Sha
         const settings = sender?.getParameters();
         if (pc.connectionState !== "connected" || !settings?.encodings.length || settings.encodings[0].scaleResolutionDownBy === smaller) continue;
         settings.encodings[0].scaleResolutionDownBy = smaller;
-        sender.setParameters(settings).catch(ignore);
+        sender.setParameters(settings).catch(none);
       }
+    };
+    /** Only shows video that can arrive, or an unreachable friend is a black box. */
+    const show = () => {
+      const live = [...all].filter(([, { pc }]) => pc.connectionState === "connected" || pc.connectionState === "disconnected");
+      setConnected(live.map(([id]) => id));
+      setVideos(new Map(live.flatMap(([id, { video }]) => (video ? [[id, video]] : []))));
     };
     const drop = (id: string) => {
       const peer = all.get(id);
@@ -112,27 +129,30 @@ export function useCall(code: string, me: string, seated: string[], sharing: Sha
       peer.pc.close();
       peer.audio.srcObject = null;
       resize();
-      setVideos((now) => new Map([...now].filter(([who]) => who !== id)));
+      show();
     };
     const open = (id: string, n: string) => {
       drop(id);
-      const pc = new RTCPeerConnection({ iceServers });
+      const pc = new RTCPeerConnection({ iceServers: ICE });
       prints.add(id, pc.createDataChannel("prints", { negotiated: true, id: 0 }));
-      const audio = new Audio();
+      const peer: Peer = { pc, n, audio: new Audio(), since: Date.now() };
       pc.ontrack = (event) => {
         const stream = new MediaStream([event.track]);
-        if (event.track.kind === "video") return setVideos((now) => new Map(now).set(id, stream));
-        audio.srcObject = stream;
-        audio.play().catch(() => {}); // Blocked until the first tap, see `unlock`.
+        if (event.track.kind === "video") return void ((peer.video = stream), show());
+        peer.audio.srcObject = stream;
+        peer.audio.play().catch(none); // Blocked until the first tap, see `unlock`.
       };
       pc.onconnectionstatechange = () => {
+        if (all.get(id) !== peer) return;
+        peer.since = Date.now();
         if (pc.connectionState === "connected") resize();
-        if (pc.connectionState !== "failed" || all.get(id)?.pc !== pc) return;
+        show();
+        if (pc.connectionState !== "failed") return;
         drop(id);
-        if (me < id) call(id).catch(ignore);
-        else post({ type: "hi", from: me, to: id });
+        if (me < id) call(id).catch(none);
+        else hi(id);
       };
-      all.set(id, { pc, n, audio });
+      all.set(id, peer);
       return pc;
     };
     const describe = async (pc: RTCPeerConnection) => {
@@ -150,62 +170,98 @@ export function useCall(code: string, me: string, seated: string[], sharing: Sha
       const pc = open(id, n);
       for (const kind of ["audio", "video"]) pc.addTransceiver(kind);
       await send(pc);
-      post({ type: "offer", from: me, to: id, n, sdp: await describe(pc) });
+      const sdp = await describe(pc);
+      if (all.get(id)?.pc === pc) await post(id, { type: "offer", n, sdp }); // An old offer would end the call that replaced it.
     };
     const answer = async (id: string, n: string, sdp: string) => {
       const pc = open(id, n);
       await pc.setRemoteDescription({ type: "offer", sdp });
       pc.getTransceivers().forEach((line) => (line.direction = "sendrecv"));
       await send(pc);
-      post({ type: "answer", from: me, to: id, n, sdp: await describe(pc) });
+      await post(id, { type: "answer", n, sdp: await describe(pc) });
     };
 
-    const hear = (data: Note) => {
-      const { from, to } = data;
-      if (to && to !== me) return;
-      if (data.type !== "bye" && !current.current.seated.includes(from)) return void waiting.set(from, data);
-      if (data.type === "bye") drop(from);
-      else if (data.type === "hi") {
-        if (data.again && all.get(from)?.pc.connectionState === "connected") return;
-        if (me < from) call(from).catch(ignore);
-        else if (!to) post({ type: "hi", from: me, to: from });
-      } else if (data.type === "offer") answer(from, data.n!, data.sdp).catch(ignore);
+    const hear = (note: Note & { from: string }) => {
+      const { from } = note;
+      if (note.type === "hi") {
+        if (note.again && all.get(from)?.pc.connectionState === "connected") return;
+        if (me < from) call(from).catch(none);
+        else if (!all.has(from) || !note.again) hi(from, true);
+      } else if (note.type === "offer") answer(from, note.n!, note.sdp).catch(none);
       else {
         const peer = all.get(from);
-        if (peer?.n === data.n) peer!.pc.setRemoteDescription({ type: "answer", sdp: data.sdp }).catch(ignore);
+        if (peer?.n === note.n) peer!.pc.setRemoteDescription({ type: "answer", sdp: note.sdp }).catch(none);
       }
     };
-    update.current = () => {
-      for (const [from, note] of waiting) if (current.current.seated.includes(from) && waiting.delete(from)) hear(note);
-      prints.offerAll();
+    let taking = false;
+    let more = false;
+    const take = async () => {
+      if (taking) return void (more = true);
+      taking = true;
+      do {
+        more = false;
+        const notes = await ask<(Note & { from: string })[]>("take_notes", mine).catch(() => []);
+        if (!over) notes.forEach(hear);
+      } while (more && !over);
+      taking = false;
     };
+
+    let over = false;
     let met = false;
     const offs = [
-      wire.on("call", hear),
+      wire.on("note", () => take()),
       onCapture(prints.offerAll),
-      wire.ready(async () => {
-        if (server) iceServers = await fetch(`/api/ice?code=${code}`).then((answer) => answer.json()).catch(() => []);
-        post({ type: "hi", from: me, again: met });
+      wire.ready(() => {
+        hi(null, met);
         met = true;
+        take();
       }),
     ];
+    update.current = prints.refresh;
+    // Someone whose connection dropped for a moment gets until the second check to come back. Nobody without a seat keeps listening.
+    const gone = new Set<string>();
+    const check = setInterval(() => {
+      const { seated } = current.current;
+      for (const [id, { pc, since }] of [...all]) {
+        if (pc.connectionState !== "connected" && Date.now() - since > 2 * CHECK_MS) drop(id); // Its answer never came.
+        else if (seated.includes(id)) gone.delete(id);
+        else if (gone.delete(id)) drop(id);
+        else gone.add(id);
+      }
+      take();
+      if (seated.some((id) => id !== me && !all.has(id))) hi(null, true); // A note may have been lost.
+    }, CHECK_MS);
+    const look = setInterval(() => {
+      if (wire.live()) return;
+      if (!met) hi(null);
+      met = true;
+      take();
+    }, LOOK_MS);
     // After a reload, browsers keep sound off until the person taps or types.
-    const unlock = () => all.forEach(({ audio }) => audio.paused && audio.srcObject && audio.play().catch(() => {}));
-    const bye = () => post({ type: "bye", from: me });
+    const unlock = () => all.forEach(({ audio }) => audio.paused && audio.srcObject && audio.play().catch(none));
     addEventListener("pointerup", unlock);
     addEventListener("keydown", unlock);
-    addEventListener("pagehide", bye);
     return () => {
+      over = true;
+      clearInterval(check);
+      clearInterval(look);
       offs.forEach((off) => off());
-      update.current = () => {};
+      update.current = none;
       removeEventListener("pointerup", unlock);
       removeEventListener("keydown", unlock);
-      removeEventListener("pagehide", bye);
-      bye();
       wire.release();
       [...all.keys()].forEach(drop);
     };
   }, [code, me, inside]);
 
-  return videos;
+  // Connecting takes a few seconds, so give it a while before saying it doesn't work.
+  const missing = inside ? seated.filter((id) => id !== me && !connected.includes(id)).join() : "";
+  const [late, setLate] = useState("");
+  useEffect(() => {
+    if (!missing) return;
+    const timer = setTimeout(() => setLate(missing), LATE_MS);
+    return () => clearTimeout(timer);
+  }, [missing]);
+
+  return { videos, unreachable: missing ? missing.split(",").filter((id) => late.split(",").includes(id)) : [] };
 }

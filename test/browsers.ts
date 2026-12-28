@@ -1,0 +1,326 @@
+// Real Chrome windows in one booth, against the stand-in server. Run `npm run test:browsers`.
+import assert from "node:assert/strict";
+import { spawn, type ChildProcess } from "node:child_process";
+import { after, before, describe, test } from "node:test";
+import puppeteer, { type Browser, type Page } from "puppeteer-core";
+
+const SITE = "http://localhost:3100";
+const running: ChildProcess[] = [];
+let browser: Browser;
+
+const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: "http://localhost:54321", NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "test" };
+const run = (args: string[]) => spawn(process.execPath, args, { env, stdio: ["ignore", "inherit", "inherit"] });
+const next = "node_modules/next/dist/bin/next";
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+before(async () => {
+  if (!process.env.BUILT) assert.equal(await new Promise((done) => run([next, "build"]).on("exit", done)), 0, "build");
+  running.push(run(["test/standin.ts"]), run([next, "start", "-p", "3100"]));
+  for (const url of [SITE, "http://localhost:54321/back/-"]) for (let i = 0; i < 100 && !(await fetch(url).catch(() => null)); i++) await pause(100);
+  browser = await puppeteer.launch({
+    channel: "chrome",
+    args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--mute-audio", "--disable-renderer-backgrounding", "--disable-background-timer-throttling", "--disable-backgrounding-occluded-windows"],
+  });
+});
+after(async () => {
+  await browser?.close();
+  running.forEach((child) => child.kill());
+});
+
+/** A separate person: their own storage, and a camera that shows one flat color. */
+async function person(color: string, prepare?: () => void) {
+  const page = await (await browser.createBrowserContext()).newPage();
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push((error as Error).message));
+  page.on("dialog", (dialog) => void dialog.accept());
+  await page.setViewport({ width: 1280, height: 800 });
+  await page.evaluateOnNewDocument((color) => {
+    const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async (wanted) => {
+      const stream = await real(wanted);
+      if (!wanted?.video) return stream;
+      const canvas = Object.assign(document.createElement("canvas"), { width: 1280, height: 720 });
+      const ctx = canvas.getContext("2d")!;
+      let n = 0;
+      setInterval(() => {
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 1280, 720);
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(n++ % 200, 0, 20, 20);
+      }, 33);
+      return new MediaStream([...canvas.captureStream(30).getVideoTracks(), ...stream.getAudioTracks()]);
+    };
+  }, color);
+  if (prepare) await page.evaluateOnNewDocument(prepare);
+  return Object.assign(page, { errors });
+}
+
+const shows = (page: Page, text: string, timeout = 20_000) => page.waitForFunction((text) => document.body.innerText.toLowerCase().includes(text.toLowerCase()), { timeout, polling: 50 }, text).catch(() => assert.fail(`never showed "${text}"`));
+const press = async (page: Page, label: string) => {
+  const button = await page.waitForFunction((label) => [...document.querySelectorAll<HTMLElement>("button, a")].find((el) => el.innerText.trim().startsWith(label) && !(el as HTMLButtonElement).disabled && (!document.querySelector("dialog[open]") || el.closest("dialog"))), { timeout: 20_000, polling: 50 }, label).catch(() => assert.fail(`no "${label}" button`));
+  await (button.asElement() as unknown as { evaluate: (run: (el: HTMLElement) => void) => Promise<void> }).evaluate((el) => el.click());
+};
+async function stepIn(page: Page, url: string, name: string, camera = true) {
+  await page.goto(url);
+  await page.waitForSelector("#name", { timeout: 20_000 });
+  if (camera) {
+    await press(page, "Turn on camera");
+    await page.waitForSelector("video");
+  }
+  await page.type("#name", name);
+  await press(page, "Step inside");
+  await page.waitForSelector(".waiting", { timeout: 20_000 });
+}
+async function openBooth(page: Page, name: string, layout = "strip", camera = true) {
+  await page.goto(`${SITE}/create`);
+  await page.click(`input[value="${layout}"]`);
+  await press(page, "Open the booth");
+  await page.waitForFunction(() => location.pathname.startsWith("/b/"));
+  await stepIn(page, page.url(), name, camera);
+  return page.url();
+}
+/** The middle of every live video on the page, as red, green or blue. Waits for `want`. */
+const live = (page: Page, where: string, want: number, timeout = 20_000) =>
+  page.waitForFunction((where, want) => {
+    const colors = [...document.querySelectorAll<HTMLVideoElement>(`${where} video`)].map((video) => {
+      const ctx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d")!;
+      if (video.videoWidth) ctx.drawImage(video, video.videoWidth / 2, video.videoHeight / 2, 1, 1, 0, 0, 1, 1);
+      const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+      return Math.max(r, g, b) < 60 ? "" : r > g && r > b ? "r" : g > b ? "g" : "b";
+    });
+    return new Set(colors.filter(Boolean)).size === want;
+  }, { timeout, polling: 100 }, where, want).catch(() => assert.fail(`${want} people were never live in ${where}`));
+const ready = '.starter[aria-disabled="false"]';
+const tap = (page: Page) => page.waitForSelector(ready, { timeout: 20_000 }).then(() => page.evaluate((ready) => document.querySelector<HTMLElement>(ready)!.click(), ready));
+const photos = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>(".reveal-sheet .half img")].map((img) => `${img.alt} ${img.src}`));
+const until = async <T>(get: () => Promise<T>, good: (value: T) => boolean, message: string, ms = 15_000) => {
+  let value = await get();
+  for (const end = Date.now() + ms; !good(value) && Date.now() < end; value = await get()) await pause(150);
+  assert.ok(good(value), `${message}: ${JSON.stringify(value)?.slice(0, 200)}`);
+  return value;
+};
+const seats = (page: Page) => page.$$eval(".seat:not(.empty)", (all) => all.length);
+const canStart = (page: Page) => page.evaluate(() => [...document.querySelectorAll("button")].some((button) => button.innerText.startsWith("Start")));
+
+describe("booth", { concurrency: 6 }, () => {
+  test("three people take the same photos at the same moment", async () => {
+    const [mara, jo, lola] = await Promise.all(["#c22", "#2a2", "#22c"].map((color) => person(color)));
+    const all = [mara, jo, lola];
+    const url = await openBooth(mara, "Mara");
+    await stepIn(jo, url, "Jo");
+    await stepIn(lola, url, "Lola");
+    for (const page of all) await live(page, ".people", 3);
+    await press(mara, "Start with 3");
+    for (const page of all) await live(page, ".viewfinder", 3);
+    for (const page of all) {
+      await Promise.all(all.map((other) => other.waitForSelector(ready, { timeout: 20_000 })));
+      const counts = all.map((other) => other.waitForFunction(() => document.querySelector(".beat")?.textContent === "1" && Date.now(), { timeout: 10_000, polling: 5 }).then((at) => at.jsonValue() as Promise<number>));
+      await tap(page);
+      const at = await Promise.all(counts);
+      assert.ok(Math.max(...at) - Math.min(...at) < 200, `counts started ${Math.max(...at) - Math.min(...at)} ms apart`);
+    }
+    for (const page of all) await page.waitForSelector(".film", { timeout: 60_000 });
+    const first = await until(() => photos(mara), (list) => list.length === 9, "nine photos");
+    for (const page of [jo, lola]) await until(() => photos(page), (list) => JSON.stringify(list) === JSON.stringify(first), "the same nine photos");
+
+    assert.deepEqual(await jo.evaluate(async () => [localStorage.length, (await indexedDB.databases()).length]), [0, 0]);
+    await jo.mouse.click(5, 5);
+    await jo.reload();
+    await until(() => photos(jo), (list) => JSON.stringify(list) === JSON.stringify(first), "a reload gets the photos back from the others");
+
+    await press(lola, "Save photos and video");
+    await shows(lola, "Yours to keep");
+    await press(lola, "Leave");
+    await lola.waitForFunction(() => location.pathname === "/");
+    for (const page of all) assert.deepEqual(page.errors, []);
+  });
+
+  test("Back and Leave ask before losing photos, and an error doesn't lose them", async () => {
+    const page = await person("#c22");
+    await openBooth(page, "Mara", "one");
+    await press(page, "Start now");
+    await tap(page);
+    await page.waitForSelector(".film", { timeout: 40_000 });
+    const before = await photos(page);
+    assert.equal(before.length, 1);
+    await page.mouse.click(5, 5);
+    for (let i = 0; i < 2; i++) {
+      await page.evaluate(() => history.back());
+      await shows(page, "Leave without saving?");
+      await press(page, "Stay and save");
+      assert.deepEqual(await photos(page), before);
+    }
+    await page.evaluate(() => {
+      const real = Intl.ListFormat;
+      const swap = (to: unknown) => void Object.assign(Intl, { ListFormat: to });
+      swap(class { constructor() { throw new Error("made to fail"); } });
+      Object.assign(window, { heal: () => swap(real) });
+    });
+    await press(page, "Decorate your photos");
+    await shows(page, "The booth hiccuped.");
+    await page.evaluate(() => (window as unknown as { heal: () => void }).heal());
+    await press(page, "Step back in");
+    await until(() => photos(page), (list) => JSON.stringify(list) === JSON.stringify(before), "photos survive an error");
+    await press(page, "Leave");
+    await press(page, "Leave anyway");
+    await page.waitForFunction(() => location.pathname === "/");
+  });
+
+  test("no question about photos a reload already lost", async () => {
+    const page = await person("#c22");
+    await openBooth(page, "Mara", "one");
+    await press(page, "Start now");
+    await tap(page);
+    await until(() => photos(page), (list) => list.length === 1, "one photo", 20_000);
+    await page.reload();
+    await shows(page, "the photos and video are gone");
+    await press(page, "Leave");
+    await page.waitForFunction(() => location.pathname === "/", { timeout: 5000 });
+  });
+
+  test("Back leaves in one press once the photos are saved", async () => {
+    const page = await person("#c22");
+    await openBooth(page, "Mara", "one", false);
+    await press(page, "Start now");
+    await tap(page);
+    await press(page, "Save photos");
+    await shows(page, "Yours to keep");
+    const back = async () => {
+      await page.evaluate(() => history.back()).catch(() => {}); // The page may go before it can answer.
+      await page.waitForFunction(() => !document.querySelector(".reveal"), { timeout: 5000 });
+      await pause(1000);
+      assert.equal(new URL(page.url()).origin, SITE);
+    };
+    await back();
+    await page.goForward();
+    await page.waitForSelector(".reveal");
+    await page.reload();
+    await page.waitForSelector(".reveal");
+    await back();
+  });
+
+  test("a tap whose answer gets lost takes one photo, not two", async () => {
+    const page = await person("#c22");
+    const url = await openBooth(page, "Mara", "two");
+    await press(page, "Start now");
+    await page.waitForSelector(ready);
+    await fetch(`http://localhost:54321/slow/${new URL(url).pathname.slice(3)}/tap`);
+    await tap(page);
+    await pause(16_000);
+    assert.equal(await page.$$eval(ready, (all) => all.length), 1);
+    await tap(page);
+    await page.waitForSelector(".film", { timeout: 40_000 });
+  });
+
+  test("someone can always start, and a closed browser gives up its seat", async () => {
+    const [mara, jo, again] = await Promise.all(["#c22", "#2a2", "#c22"].map((color) => person(color)));
+    const url = await openBooth(mara, "Mara", "one", false);
+    await stepIn(jo, url, "Jo", false);
+    await until(() => seats(mara), (n) => n === 2, "both inside");
+    assert.equal(await canStart(jo), false);
+    await mara.close({ runBeforeUnload: false });
+    await stepIn(again, url, "Mara", false);
+    await until(() => canStart(jo), Boolean, "Jo can start once the host is gone", 50_000);
+    await until(() => seats(again), (n) => n === 2, "no ghost of the first Mara", 50_000);
+  });
+
+  test("a copy of the tab doesn't cost the original its seat", async () => {
+    const [mara, jo] = await Promise.all(["#c22", "#2a2"].map((color) => person(color)));
+    const url = await openBooth(mara, "Mara", "one", false);
+    await stepIn(jo, url, "Jo", false);
+    // Opened from the page, so it starts with a copy of its storage, as "Duplicate tab" does.
+    const opened = new Promise<Page | null>((resolve) => mara.once("popup", resolve));
+    await mara.evaluate((url) => void open(url), url);
+    const copy = (await opened)!;
+    await copy.waitForSelector("#name", { timeout: 20_000 });
+    await copy.type("#name", "Copy");
+    await press(copy, "Step inside");
+    await until(() => seats(jo), (n) => n === 3, "the copy is its own person");
+
+    // A page in the background has its id in storage, so this copy starts out as Mara and finds out it isn't.
+    await mara.evaluate(() => {
+      Object.defineProperty(document, "hidden", { value: true, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    const second = new Promise<Page | null>((resolve) => mara.once("popup", resolve));
+    await mara.evaluate((url) => void open(url), url);
+    const twin = (await second)!;
+    await twin.waitForSelector("#name", { timeout: 20_000 });
+    await twin.close();
+    await copy.goto(SITE);
+    await until(() => seats(jo), (n) => n === 2, "only the copy left");
+    await pause(3000);
+    assert.equal(await seats(jo), 2);
+  });
+
+  test("says so when two people can't be connected", async () => {
+    const blocked = () => {
+      const real = RTCPeerConnection.prototype.setRemoteDescription as (description: RTCSessionDescriptionInit) => Promise<void>;
+      RTCPeerConnection.prototype.setRemoteDescription = function (this: RTCPeerConnection, description: RTCSessionDescriptionInit) {
+        return real.call(this, { type: description.type, sdp: description.sdp!.split("\r\n").filter((line) => !line.startsWith("a=candidate")).join("\r\n") });
+      } as typeof real;
+    };
+    const [mara, jo] = await Promise.all([person("#c22", blocked), person("#2a2", blocked)]);
+    const url = await openBooth(mara, "Mara");
+    await stepIn(jo, url, "Jo");
+    await shows(mara, "We can’t connect you to Jo", 30_000);
+    assert.equal(await mara.$$eval(".seat video", (all) => all.length), 1);
+    await shows(jo, "We can’t connect you to Mara", 30_000);
+  });
+
+  test("people without live messages still meet and count together", async () => {
+    const silent = () => void (window.WebSocket = class extends WebSocket { constructor() { super("ws://localhost:1"); } });
+    const [mara, jo, lola] = await Promise.all([person("#c22", silent), person("#2a2"), person("#22c", silent)]);
+    const all = [mara, jo, lola];
+    const url = await openBooth(mara, "Mara", "one");
+    await stepIn(jo, url, "Jo");
+    await stepIn(lola, url, "Lola");
+    for (const page of all) await live(page, ".people", 3, 30_000);
+    await press(mara, "Start with 3");
+    await Promise.all([jo, mara].map((page) => page.waitForSelector(ready)));
+    // Lola has no line either, so she may come in a moment later.
+    await Promise.all([jo.waitForFunction(() => document.querySelector(".beat")?.textContent === "1", { timeout: 4000, polling: 20 }), tap(mara)]);
+    for (const page of all) await until(() => photos(page), (list) => list.length === 3, "three photos", 30_000);
+  });
+
+  test("a layout picked before the page is ready still counts", async () => {
+    const page = await person("#c22");
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.setRequestInterception(true);
+    page.on("request", (request) => void (request.resourceType() === "script" ? held.then(() => request.continue()) : request.continue()));
+    const opened = page.goto(`${SITE}/create`);
+    await page.waitForSelector('input[value="grid"]');
+    await page.click('input[value="grid"]');
+    await page.click('button[type="submit"]');
+    release();
+    await opened;
+    await press(page, "Open the booth");
+    await page.waitForFunction(() => location.pathname.startsWith("/b/"));
+    await stepIn(page, page.url(), "Mara", false);
+    await shows(page, "Grid of six");
+  });
+
+  test("the booth survives losing the server", async () => {
+    const [mara, jo, late] = await Promise.all(["#c22", "#2a2", "#22c"].map((color) => person(color)));
+    const url = await openBooth(mara, "Mara", "one");
+    await stepIn(jo, url, "Jo");
+    await live(mara, ".people", 2);
+    await late.goto(url);
+    await late.waitForSelector("#name");
+    await fetch(`http://localhost:54321/away/${new URL(url).pathname.slice(3)}`);
+    await late.type("#name", "Late");
+    await press(late, "Step inside");
+    await shows(late, "We couldn’t reach the booth");
+    await shows(mara, "Reconnecting", 25_000);
+    await live(mara, ".people", 2);
+    await fetch(`http://localhost:54321/back/${new URL(url).pathname.slice(3)}`);
+    await mara.waitForFunction(() => !document.querySelector(".offline"), { timeout: 15_000 });
+    await press(late, "Step inside");
+    await until(() => seats(mara), (n) => n === 3, "the late one gets in");
+    await live(jo, ".people", 2);
+    await press(mara, "Start with 3");
+    await tap(jo);
+    for (const page of [mara, jo, late]) await until(() => photos(page), (list) => list.length === 2, "both photos", 30_000);
+  });
+});

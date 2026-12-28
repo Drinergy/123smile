@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { FIRST_THEME, LAYOUTS, phaseAt, roundSeconds, slotSize, withDecorating, withoutRound, withSaved, withShot, type Booth, type Phase, type Round } from "@/lib/booth";
-import { captureKey, capturesOf, clipKey, saveCapture, spareKey, useCaptures, type Captures } from "@/lib/captures";
+import { FIRST_THEME, LAYOUTS, phaseAt, roundSeconds, slotSize, type Booth, type Phase, type Round } from "@/lib/booth";
+import { captureKey, capturesOf, clipKey, saveCapture, spareKey, useCaptures, type Captures, lostToReload, rememberTaken } from "@/lib/captures";
 import { BARE, matrixOf, type Design } from "@/lib/design";
 import { AT_ONCE, filmSheet, joinClips, printSheet, recordingType, saveFiles } from "@/lib/keepsakes";
-import { LEAD_MS, now, updateBooth } from "@/lib/room";
+import { act, now } from "@/lib/room";
 import { takePhoto } from "@/lib/useCamera";
 import { GroupFrame, Icon, Scraps, Sheet, Shutter, Ticks } from "./art";
 import { DecoratedSheet, Editor, LookFilters } from "./Editor";
@@ -81,7 +81,7 @@ export function Shoot({ booth, round, me, camera, video, videos }: Props) {
     snap(video.current, me, captureKey(me, frame));
     // Their own sharper photos are on the way. These fill in until then, and for good if they never come.
     for (const other of seenKey.split(",")) snap(others.current.get(other), other, spareKey(captureKey(other, frame)));
-    if (capturesOf(id).size) sessionStorage.setItem("taken", id);
+    if (capturesOf(id).size) rememberTaken(id);
   }, [beat, frame, id, me, video]);
 
   useEffect(() => {
@@ -123,7 +123,7 @@ export function Shoot({ booth, round, me, camera, video, videos }: Props) {
         className="starter"
         aria-label={`Start the count for photo ${frame + 1} of ${frames}`}
         aria-disabled={beat !== "ready"}
-        onClick={() => updateBooth(booth.code, (b) => withShot(b, now(), frames, LEAD_MS))}
+        onClick={() => beat === "ready" && act(booth.code, "tap")}
       />
       <div className="viewfinder">
         <GroupFrame pose={frame} people={people} over={over} />
@@ -160,7 +160,7 @@ type RevealProps = Pick<Props, "booth" | "round" | "me"> & {
   mic: React.ReactNode;
 };
 
-const names = (people: { name: string }[]) => new Intl.ListFormat("en").format(people.map((p) => p.name));
+export const listNames = (people: { name: string }[]) => new Intl.ListFormat("en").format(people.map((p) => p.name));
 
 function Reveal({ booth, round, me, captures, photos, heading, mic }: RevealProps) {
   const isHost = booth.hostId === me;
@@ -169,16 +169,16 @@ function Reveal({ booth, round, me, captures, photos, heading, mic }: RevealProp
   const asking = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (!editing) return;
-    updateBooth(booth.code, (b) => withDecorating(b, me, true));
-    return () => updateBooth(booth.code, (b) => withDecorating(b, me, false));
-  }, [editing, booth.code, me]);
+    act(booth.code, "decorating");
+    return () => void act(booth.code, "decorated");
+  }, [editing, booth.code]);
   // The file is redrawn once they finish, not on every nudge.
   const [printed, setPrinted] = useState(design);
   const latecomers = booth.people.filter((p) => !round.cast.some((c) => c.id === p.id));
 
   const busy = booth.people.filter((p) => p.decorating && p.id !== me);
-  const unsaved = round.cast.filter((p) => !round.saved?.includes(p.id)).sort((a, b) => Number(b.id === me) - Number(a.id === me));
-  const again = () => updateBooth(booth.code, withoutRound);
+  const unsaved = round.cast.filter((p) => !round.saved.includes(p.id)).sort((a, b) => Number(b.id === me) - Number(a.id === me));
+  const again = () => act(booth.code, "clear");
 
   return (
     <main className="reveal">
@@ -195,13 +195,13 @@ function Reveal({ booth, round, me, captures, photos, heading, mic }: RevealProp
           <>
             <h1 ref={heading} tabIndex={-1}>{round.cast.length === 1 ? "Look at you." : round.cast.length === 2 ? "Look at you two." : "Look at you all."} <Ticks /></h1>
             <p className="lead">Good pics. Bad poses. Great memories.</p>
-            <p className="sr-only">In the photos and the video: {names(round.cast)}.</p>
+            <p className="sr-only">In the photos and the video: {listNames(round.cast)}.</p>
           </>
         }
       >
         {(settled) => (
           <>
-            {isHost && latecomers.length > 0 && <p className="host-note" role="status">{names(latecomers)} {latecomers.length === 1 ? "is" : "are"} waiting for the next set.</p>}
+            {isHost && latecomers.length > 0 && <p className="host-note" role="status">{listNames(latecomers)} {latecomers.length === 1 ? "is" : "are"} waiting for the next set.</p>}
             {isHost && settled && <button type="button" className="button line" onClick={() => (unsaved.length || busy.length ? asking.current!.showModal() : again())}><Icon name="camera" /> Take another set</button>}
           </>
         )}
@@ -211,8 +211,8 @@ function Reveal({ booth, round, me, captures, photos, heading, mic }: RevealProp
         <dialog ref={asking} className="ask" aria-labelledby="ask-title" aria-describedby="ask-why">
           <h2 id="ask-title">Take another set?</h2>
           <p id="ask-why">
-            {unsaved.length > 0 && `${names(unsaved.map((p) => (p.id === me ? { name: "You" } : p)))} ${unsaved.length === 1 && unsaved[0].id !== me ? "hasn’t" : "haven’t"} saved yet. `}
-            {busy.length > 0 && `${names(busy)} ${busy.length === 1 ? "is" : "are"} still decorating. `}
+            {unsaved.length > 0 && `${listNames(unsaved.map((p) => (p.id === me ? { name: "You" } : p)))} ${unsaved.length === 1 && unsaved[0].id !== me ? "hasn’t" : "haven’t"} saved yet. `}
+            {busy.length > 0 && `${listNames(busy)} ${busy.length === 1 ? "is" : "are"} still decorating. `}
             A new set clears these photos and the video{round.cast.length > 1 && " for everyone"}.
           </p>
           {/* The safe choice comes first, so it gets the focus. */}
@@ -230,7 +230,7 @@ function Reveal({ booth, round, me, captures, photos, heading, mic }: RevealProp
           onChange={setDesign}
           mic={mic}
           onDone={() => {
-            if (!same(design, printed)) updateBooth(booth.code, (b) => withSaved(b, me, false));
+            if (!same(design, printed)) act(booth.code, "unsaved");
             setPrinted(design);
             setEditing(false);
           }}
@@ -307,7 +307,7 @@ function Keepsakes({ booth, round, me, captures, photos, design, onDecorate, pri
   }, [captures.size]);
   // Decorating comes first, then saving, so the red button moves along.
   const decorated = !same(design, BARE);
-  const saved = round.saved?.includes(me);
+  const saved = round.saved.includes(me);
   const [where, setWhere] = useState(""); // Where the files went, right after saving.
   useEffect(() => setWhere(""), [design]);
   const [playing, setPlaying] = useState(() => !matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -350,14 +350,14 @@ function Keepsakes({ booth, round, me, captures, photos, design, onDecorate, pri
     if (how === "cancelled") return;
     const other = files.length > 1 || !photoFile || !videoFile ? "" : `The ${files[0] === photoFile ? "video is" : "photos are"} still here if you want ${files[0] === photoFile ? "it" : "them"}.`;
     setWhere(`${how === "shared" ? "" : files.length > 1 ? "Check your downloads for two files. If one is missing, use the buttons above." : "Check your downloads."} ${other}`.trim());
-    updateBooth(booth.code, (b) => withSaved(b, me, true));
+    act(booth.code, "saved");
   };
   const isHost = booth.hostId === me;
   const noVideo = filmFailed || (!count && (waited || !stills.length));
   const waiting = !videoFile && !noVideo;
   const seconds = roundSeconds(mustJoin && !joined ? frames + 1 : 1);
   const readyWords = videoFile && photoFile ? "Your photos and video are ready." : "";
-  const [reloaded] = useState(() => !captures.size && sessionStorage.getItem("taken") === `${booth.code}-${round.at}`);
+  const [reloaded] = useState(() => lostToReload(`${booth.code}-${round.at}`, captures));
   const status = reloaded && !stills.length ? "This page was reloaded, so the photos and video are gone."
     : waiting ? `Your video takes about ${seconds} seconds. Keep this page open.`
     : saved ? ""
@@ -442,13 +442,27 @@ function useObjectUrl(blob?: Blob) {
 }
 
 /** For someone who came in after the count began. */
-export function Late({ booth, round }: Pick<Props, "booth" | "round">) {
+export function Late({ booth, round, isHost }: Pick<Props, "booth" | "round"> & { isHost: boolean }) {
   const { beat } = usePhase(round, framesOf(booth));
-  const host = booth.hostName ?? "The host";
+  if (isHost && booth.away.length)
+    return (
+      <main className="notice">
+        <h1>Hold the curtain.</h1>
+        <p role="status">{listNames(booth.away.map((name) => ({ name })))} stepped out without saving the last set. Give them a few minutes, then you can start fresh.</p>
+      </main>
+    );
+  if (isHost)
+    return (
+      <main className="notice">
+        <h1>They&rsquo;ve all left.</h1>
+        <p role="status">The booth is yours now. Start fresh whenever you like.</p>
+        <div className="actions"><button type="button" className="button red" onClick={() => act(booth.code, "clear")}>Start fresh <Icon name="arrow" /></button></div>
+      </main>
+    );
   return (
     <main className="notice">
       <h1>{beat === "done" ? "You’re in the next one." : "They started without you."}</h1>
-      <p role="status">{beat === "done" ? `They just finished. ${host} can see you’re waiting.` : "They’re posing right now. Fix your hair, you’re in the next set."}</p>
+      <p role="status">{beat === "done" ? `They just finished. ${booth.hostName} can see you’re waiting.` : "They’re posing right now. Fix your hair, you’re in the next set."}</p>
     </main>
   );
 }

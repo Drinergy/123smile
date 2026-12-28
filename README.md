@@ -43,7 +43,7 @@ There are no accounts, and no gallery of your faces on a server somewhere. Photo
 
 So save your strip before you go. The booth will remind you.
 
-The link is the key: anyone who has it can walk in, and someone technical could pose as one of you or tamper with the booth. Send it only to people you'd squeeze in with.
+The link is the key: anyone who has it can walk in while there's room, though nobody can take your place or act as you. Send it only to people you'd squeeze in with.
 
 ---
 
@@ -54,22 +54,16 @@ The link is the key: anyone who has it can walk in, and someone technical could 
 
 You need Node.js 22.18 or newer.
 
-```bash
-npm install
-npm run dev
-```
-
-Open http://localhost:3000. Without any keys, booths work between tabs of one browser.
-
-**To connect other devices**
-
 1. Create a [Supabase](https://supabase.com) project and run the SQL in [`supabase/migrations`](supabase/migrations) in its SQL Editor.
-2. Copy `.env.example` to `.env.local`, add the project URL and publishable key, and restart.
-3. To deploy, import the repo in [Vercel](https://vercel.com/new) and add the same two variables before the first build. Phones need the deployed site, because browsers only allow the camera over `https`.
+2. Copy `.env.example` to `.env.local` and add the project URL and publishable key.
+3. Run `npm install`, then `npm run dev`, and open http://localhost:3000.
+4. To deploy, import the repo in [Vercel](https://vercel.com/new) and add the same two variables before the first build. Phones need the deployed site, because browsers only allow the camera over `https`.
 
-The two Cloudflare TURN variables are optional. They help people on strict networks reach each other.
+No Supabase project yet? `npm run standin` plays one on your computer. `.env.example` has the values for it.
 
-**Checks:** `npm test`, `npm run typecheck`, `npm run build`
+Some strict networks, such as offices and schools, block direct connections between browsers. The booth says so, and another Wi-Fi or mobile data usually helps.
+
+**Checks:** `npm test`, `npm run typecheck`, `npm run build`, and `npm run test:browsers`, which takes photos with several real Chrome windows
 
 </details>
 

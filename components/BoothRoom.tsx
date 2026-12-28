@@ -3,86 +3,99 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
-import { FIRST_THEME, isFull, LAYOUTS, MAX_PEOPLE, withLive, withoutPerson, withPerson, withReturning, withRound, type Booth } from "@/lib/booth";
-import { forgetExcept } from "@/lib/captures";
-import { myId } from "@/lib/me";
-import { now, purge, updateBooth, useBooth } from "@/lib/room";
-import { wireTo } from "@/lib/wire";
+import { FIRST_THEME, isFull, LAYOUTS, MAX_PEOPLE, type Booth } from "@/lib/booth";
+import { forgetExcept, lostToReload, useCaptures } from "@/lib/captures";
+import { myId, surelyMe } from "@/lib/me";
+import { act, leaveBooth, stay, useBooth, useReachable } from "@/lib/room";
 import { useCamera } from "@/lib/useCamera";
 import { useCall, useMic } from "@/lib/call";
 import { Icon, Logo, Paper, Ticks } from "./art";
-import { Late, Shoot } from "./Shoot";
+import { Late, listNames, Shoot } from "./Shoot";
 import { Video } from "./Video";
 import { CameraProblem, Controls, TurnOn, Viewfinder, type Camera, type VideoRef } from "./Viewfinder";
 
 /** Who an empty seat might be for. Seat one is always taken by whoever is looking. */
 const SAVED_FOR = ["bestie?", "your sister?", "lola?", "the loud one?", "the late one?"];
 
+/** Back can't be stopped, only noticed, so with unsaved photos it first goes to a second copy of this page. */
+const stayHere = () => history.state?.stay || history.pushState({ ...history.state, stay: true }, "", location.href);
 /** What people drew and wrote on their photos goes with the photos. A reload keeps it. */
 const forgetDesigns = () => Object.keys(sessionStorage).forEach((key) => key.startsWith("design:") && sessionStorage.removeItem(key));
 
 const labelOf = (list: readonly { id: string; label: string }[], id: string) => list.find((o) => o.id === id)!.label;
 
 export function BoothRoom({ code }: { code: string }) {
-  const booth = useBooth(code);
   const mic = useMic();
   const own = useCamera(mic);
   const video = useRef<HTMLVideoElement>(null);
   // Never rendered before the booth loads, so the server value is never seen.
   const [me] = useState(() => (typeof window === "undefined" ? "" : myId()));
-  const [name, setName] = useState("");
-  const as = useRef("");
+  const [name, setName] = useState(""); // Theirs once they have stepped in.
+  const live = { mic: mic.state === "on", camera: !!own.stream };
+  const booth = useBooth(code, name ? { name, ...live } : null);
+  const reachable = useReachable();
   const asking = useRef<HTMLDialogElement>(null);
   const router = useRouter();
 
-  useEffect(purge, []);
-
+  const entered = useRef(false);
+  useEffect(() => void (entered.current = !!name), [name]);
   useEffect(() => {
-    const leave = () => updateBooth(code, (b) => withoutPerson(b, me));
-    // Also after losing the connection, when the others may have freed this seat.
-    const comeBack = () => updateBooth(code, (b) => (as.current && !b.people.some((p) => p.id === me) ? withPerson(b, { id: me, name: as.current }) : withReturning(b, me)));
-    const wire = wireTo(code);
-    const off = wire.ready(comeBack);
-    window.addEventListener("pagehide", leave);
-    window.addEventListener("pageshow", comeBack);
+    const leave = () => entered.current && leaveBooth(code);
+    addEventListener("pagehide", leave);
     return () => {
-      window.removeEventListener("pagehide", leave);
-      window.removeEventListener("pageshow", comeBack);
-      off();
-      wire.release();
+      removeEventListener("pagehide", leave);
       leave();
-      forgetExcept();
+      // Not when the page only draws itself again after an error, see error.tsx.
+      setTimeout(() => location.pathname.toUpperCase().endsWith(code) || forgetExcept());
     };
-  }, [code, me]);
+  }, [code]);
 
-  const enter = (chosen: string) => {
-    setName((as.current = chosen));
-    updateBooth(code, (b) => withPerson(b, { id: me, name: chosen }));
+  const enter = async (chosen: string) => {
+    await stay(code, { name: chosen, ...live });
+    setName(chosen);
   };
 
   const inside = booth?.people.find((p) => p.id === me);
   const camera = { ...own, mic };
   const round = booth?.round;
-  const roundId = round && `${code}-${round.at}`;
+  const roundId = round ? `${code}-${round.at}` : undefined;
   const sharing = round && roundId ? { id: roundId, cast: round.cast.map((p) => p.id) } : null;
-  useEffect(() => forgetExcept(roundId), [roundId]);
-  const videos = useCall(code, me, booth?.people.map((p) => p.id) ?? [], sharing, mic.track, own.stream?.getVideoTracks()[0] ?? null);
-  const live = { mic: mic.state === "on", camera: !!own.stream };
   useEffect(() => {
-    if (inside && (!!inside.mic !== live.mic || !!inside.camera !== live.camera)) updateBooth(code, (b) => withLive(b, me, live));
-  }, [inside, live.mic, live.camera, code, me]);
-
+    if (booth) forgetExcept(roundId);
+  }, [!booth, roundId]);
+  const { videos, unreachable } = useCall(code, me, (name && booth?.people.map((p) => p.id)) || [], sharing, mic.track, own.stream?.getVideoTracks()[0] ?? null);
   // Your photos are yours to see, even if someone took your seat while you were out.
-  const inPhotos = booth?.round?.cast.some((p) => p.id === me);
+  const inPhotos = booth?.round?.cast.find((p) => p.id === me) ?? null;
+  // After a reload, people in the photos go straight back in.
+  useEffect(() => {
+    if (inPhotos && !name) surelyMe().then(() => setName(inPhotos.name));
+  }, [inPhotos, name]);
 
   // Nothing is kept once they go, so this is the last chance to save.
-  const unsaved = !!inPhotos && !!round?.shots.length && !round.saved?.includes(me);
+  const captures = useCaptures(roundId ?? "");
+  const unsaved = !!inPhotos && !!roundId && !!round?.shots.length && !round.saved.includes(me) && !lostToReload(roundId, captures);
+  const guard = useRef({ unsaved, copied: false });
   useEffect(() => {
+    guard.current.unsaved = unsaved;
     if (!unsaved) return;
+    stayHere();
+    guard.current.copied = true;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     addEventListener("beforeunload", warn);
     return () => removeEventListener("beforeunload", warn);
   }, [unsaved]);
+  useEffect(() => {
+    guard.current.copied ||= !!history.state?.stay; // Still there after a reload.
+    const back = () => {
+      if (!location.pathname.toUpperCase().endsWith(code)) return; // Already gone, though the next page is still loading.
+      if (guard.current.unsaved) {
+        stayHere();
+        if (!asking.current!.open) asking.current!.showModal();
+      } else if (guard.current.copied && !history.state?.stay) history.back(); // Saved, so one press is enough.
+    };
+    addEventListener("popstate", back);
+    return () => removeEventListener("popstate", back);
+  }, [code]);
   const leaving = (event: MouseEvent) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey) return; // Those open another tab and leave this one alone.
     if (!unsaved) return forgetDesigns();
@@ -102,6 +115,7 @@ export function BoothRoom({ code }: { code: string }) {
           </div>
         )}
       </header>
+      {!reachable && <p className="offline" role="status">Lost the booth for a moment. Reconnecting.</p>}
       <dialog ref={asking} className="ask" aria-labelledby="leave-title" aria-describedby="leave-why">
         <h2 id="leave-title">Leave without saving?</h2>
         <p id="leave-why">Your photos and video are only on this page. Once you leave, they&rsquo;re gone.</p>
@@ -130,10 +144,10 @@ export function BoothRoom({ code }: { code: string }) {
           <div className="actions"><Link href="/create" className="button red">Create a booth <Icon name="arrow" /></Link></div>
         </main>
       )}
-      {booth && !inside && !inPhotos && !isFull(booth) && <Door booth={booth} isHost={booth.hostId === me} name={name} camera={camera} video={video} onEnter={enter} />}
-      {booth && inside && !booth.round && <Waiting booth={booth} me={me} camera={camera} video={video} videos={videos} />}
+      {booth && !inside && !inPhotos && !isFull(booth) && <Door booth={booth} isHost={booth.ownerId === me} camera={camera} video={video} onEnter={enter} />}
+      {booth && inside && !booth.round && <Waiting booth={booth} me={me} camera={camera} video={video} videos={videos} unreachable={unreachable} />}
       {booth?.round && inPhotos && <Shoot key={booth.round.at} booth={booth} round={booth.round} me={me} camera={camera} video={video} videos={videos} />}
-      {booth?.round && inside && !inPhotos && <Late booth={booth} round={booth.round} />}
+      {booth?.round && inside && !inPhotos && <Late booth={booth} round={booth.round} isHost={booth.hostId === me} />}
     </div>
   );
 }
@@ -169,18 +183,29 @@ function RoomCode({ code }: { code: string }) {
   );
 }
 
-type DoorProps = { booth: Booth; isHost: boolean; name: string; camera: Camera; video: VideoRef; onEnter: (name: string) => void };
+type DoorProps = { booth: Booth; isHost: boolean; camera: Camera; video: VideoRef; onEnter: (name: string) => Promise<void> };
 
-function Door({ booth, isHost, name, camera, video, onEnter }: DoorProps) {
+function Door({ booth, isHost, camera, video, onEnter }: DoorProps) {
   const input = useRef<HTMLInputElement>(null);
-  const [error, setError] = useState(0); // How many tries in a row had no name.
+  const [error, setError] = useState<{ text: string; noName?: true; at: number }>();
+  const [busy, setBusy] = useState(false);
   const others = booth.people.length;
 
-  function submit(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
+    if (busy) return;
     const typed = input.current!.value.trim();
-    if (typed) return onEnter(typed);
-    setError(error + 1);
+    setError(undefined);
+    if (typed) {
+      setBusy(true);
+      try {
+        return await onEnter(typed);
+      } catch {
+        setError({ text: "We couldn’t reach the booth. Check your connection, then try again.", at: Date.now() });
+      } finally {
+        setBusy(false);
+      }
+    } else setError({ text: "Add a name so the others know it’s you.", noName: true, at: Date.now() });
     input.current!.focus();
   }
 
@@ -198,30 +223,29 @@ function Door({ booth, isHost, name, camera, video, onEnter }: DoorProps) {
             ref={input}
             id="name"
             name="name"
-            defaultValue={name}
             maxLength={20}
             autoComplete="given-name"
             enterKeyHint="go"
-            aria-invalid={!!error}
+            aria-invalid={!!error?.noName}
             aria-describedby={error ? "name-error" : undefined}
-            onInput={() => setError(0)}
+            onInput={() => setError(undefined)}
           />
-          {error > 0 && <p key={error} id="name-error" className="error" role="alert"><Icon name="alert" />Add a name so the others know it&rsquo;s you.</p>}
+          {error && <p key={error.at} id="name-error" className="error" role="alert"><Icon name="alert" />{error.text}</p>}
           <CameraProblem camera={camera} />
-          <button type="submit" className="button red">{camera.stream ? "Step inside" : "Step inside, camera off"} <Icon name="arrow" /></button>
+          <button type="submit" className="button red" aria-disabled={busy}>{busy ? "Opening the curtain" : camera.stream ? "Step inside" : "Step inside, camera off"} <Icon name="arrow" /></button>
         </form>
       </div>
     </main>
   );
 }
 
-type WaitingProps = { booth: Booth; me: string; camera: Camera; video: VideoRef; videos: ReadonlyMap<string, MediaStream> };
+type WaitingProps = { booth: Booth; me: string; camera: Camera; video: VideoRef; videos: ReadonlyMap<string, MediaStream>; unreachable: string[] };
 
-function Waiting({ booth, me, camera, video, videos }: WaitingProps) {
+function Waiting({ booth, me, camera, video, videos, unreachable }: WaitingProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   const isHost = booth.hostId === me;
   const count = booth.people.length;
-  const hostInside = booth.people.some((p) => p.id === booth.hostId);
+  const cut = booth.people.filter((p) => unreachable.includes(p.id));
   const host = booth.hostName ?? "The host";
 
   // The form that had focus is gone, so move focus to the new screen’s heading.
@@ -261,15 +285,16 @@ function Waiting({ booth, me, camera, video, videos }: WaitingProps) {
         <p className="sr-only" role="status">{count} of {MAX_PEOPLE} people in the booth</p>
         {count < MAX_PEOPLE && <Invite code={booth.code} alone={count === 1} isHost={isHost} />}
         <CameraProblem camera={camera} />
+        {cut.length > 0 && <p className="error" role="alert"><Icon name="alert" />We can&rsquo;t connect you to {listNames(cut)}. One of you may be on a strict network, so try other Wi-Fi or mobile data.</p>}
         {isHost ? (
           <div className="start">
-            <button type="button" className={`button ${count > 1 ? "red" : "dark"}`} onClick={() => updateBooth(booth.code, (b) => withRound(b, now()))}>
+            <button type="button" className={`button ${count > 1 ? "red" : "dark"}`} onClick={() => act(booth.code, "start")}>
               {count > 1 ? `Start with ${count}` : "Start now"} <Icon name="arrow" />
             </button>
             {count === 1 && <p>Flying solo, or all squeezed around one camera? No need to wait.</p>}
           </div>
         ) : (
-          <p className="host-note">{hostInside ? `${host} starts when everyone’s in.` : `${host} stepped out. Hang on, or give them a nudge.`}</p>
+          <p className="host-note">{host} starts when everyone&rsquo;s in.</p>
         )}
         <p className="scene">{labelOf(LAYOUTS, booth.layout)}. After the photos, you&rsquo;ll {count > 1 && "each "}decorate your own photos and save them with the video.</p>
       </aside>

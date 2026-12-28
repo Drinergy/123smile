@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-Next.js on Vercel, and Supabase for the booth only: its code, names, layout, countdown and how browsers find each other (`supabase/migrations/`). Photos, video and voices go straight between browsers and never reach a server. Cloudflare TURN relays for networks that block that. All three must fit their free plans. Keys go in `.env.local`, see `.env.example`; without them the app works between tabs of one browser.
+Next.js on Vercel, and Supabase for the booth only: its code, names, layout, countdown and how browsers find each other (`supabase/migrations/`). Photos, video and voices go straight between browsers and never reach a server. There is no relay for networks that block that, because the free ones ask for a payment card; the app tells people who can't be connected. Decided by the user. Both must fit their free plans. Keys go in `.env.local`, see `.env.example`.
 
 ## Users
 
@@ -36,14 +36,15 @@ The core flow:
 ## Capabilities and Constraints
 
 - Up to 6 people per booth.
-- No accounts. The invite link is all a guest needs.
+- No accounts. The invite link is all a guest needs. Each tab gets a secret of its own, and the database checks it, so nobody can act as someone else.
+- The person who opened the booth starts the photos. While they are out, someone else inside can, so a booth is never stuck.
 - Photos and clips are only in the open page's memory. Closing the booth, the tab or the browser erases them, so people must save first, and the app asks before they leave unsaved. Decided by the user. The booth itself (names, no pictures) is deleted after 24 hours.
 - Each browser gets everyone's full-size photos and clips, and keeps what it saw live as a spare for anyone whose own never arrive.
 - Works responsively across screen sizes and needs camera access on each device.
 - The moodboard shows these options as direction, not a fixed feature list: layout when creating a booth; frames, stickers, text and filters in the editor.
 - The host picks only the layout. Each person picks their own frame (theme) while decorating, after the shoot and before saving. Decided by the user, instead of the moodboard's theme picker on the create screen.
 - Nobody gets rushed: each photo's countdown starts only when someone taps, and anyone in the booth can. Decided by the user.
-- People in a booth hear and see each other live, in the waiting room and while the photos are taken, so they can match their poses and agree on when to start. Decided by the user. Everyone can mute their own microphone on every screen. Built in `lib/call.ts`; needs a real Supabase project to reach separate devices.
+- People in a booth hear and see each other live, in the waiting room and while the photos are taken, so they can match their poses and agree on when to start. Decided by the user. Everyone can mute their own microphone on every screen. Built in `lib/call.ts`; the browsers find each other through Supabase.
 - Everyone can turn off their own camera at the door, in the waiting room and before each photo. The others then see their paper double. Decided by the user.
 - There is no capture mode to choose. As in mall photobooths, every session ends with a photo copy and a video copy, ready to save as soon as the pictures are taken.
 - Themes should be specific and varied, not generic patterns.

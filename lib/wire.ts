@@ -4,76 +4,73 @@ import { myId } from "./me";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const publicKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
-/** Without keys the app still works, between tabs of one browser. */
-export const server =
+const server =
   url && publicKey
     ? createClient(url, publicKey, {
         auth: { persistSession: false, autoRefreshToken: false },
-        // Lets the last write, leaving the booth, finish after the page has closed.
-        global: { fetch: (input, init) => fetch(input, { ...init, keepalive: typeof window !== "undefined" }) },
+        // Lets the last call, leaving the booth, finish after the page has closed. Browsers limit how much may do so at once.
+        global: { fetch: (input, init) => fetch(input, { ...init, keepalive: String(input).endsWith("/leave") }) },
       })
     : null;
 
-type Hear = (data: never) => void;
-type Wire = {
-  send: (event: string, data: unknown) => void;
-  on: (event: string, hear: Hear) => () => void;
-  /** Runs once connected, and again after every reconnect. */
-  ready: (run: () => void) => () => void;
-  /** Whose page is open right now. Null when nobody can tell. */
-  present: () => Set<string> | null;
-  close: () => void;
-};
-
-function listeners() {
-  const all = new Map<string, Set<Hear>>();
-  return {
-    tell: (event: string, data?: unknown) => all.get(event)?.forEach((hear) => hear(data as never)),
-    on: (event: string, hear: Hear) => {
-      if (!all.has(event)) all.set(event, new Set());
-      all.get(event)!.add(hear);
-      return () => void all.get(event)!.delete(hear);
-    },
-  };
+/** Calls a function in the database. Throws when it says no, with a `code`, or can't be reached, without one. */
+export async function ask<T>(name: string, args: object): Promise<T> {
+  if (!server) throw new Error("No Supabase keys. See .env.example.");
+  const { data, error } = await server.rpc(name, args).abortSignal(AbortSignal.timeout(8000));
+  if (error) throw Object.assign(new Error(error.message), { code: error.code });
+  return data as T;
 }
 
-function open(code: string): Wire {
-  const { tell, on } = listeners();
-  if (!server) {
-    const channel = new BroadcastChannel(`wire:${code}`);
-    channel.onmessage = ({ data }) => tell(data.event, data.data);
-    return {
-      send: (event, data) => channel.postMessage({ event, data }),
-      on,
-      ready: (run) => (run(), () => {}),
-      present: () => null,
-      close: () => channel.close(),
-    };
-  }
-  let up = false;
-  const channel = server.channel(`booth:${code}`, { config: { presence: { key: myId() } } });
-  channel
-    .on("broadcast", { event: "*" }, ({ event, payload }) => tell(event, payload))
-    .on("presence", { event: "leave" }, () => tell("gone"))
-    .subscribe((status) => {
-      up = status === "SUBSCRIBED";
-      if (!up) return;
-      channel.track({}).catch(() => {});
-      tell("ready");
-    });
+/** Sends without a line of its own. */
+const post = (topic: string, event: string) =>
+  void fetch(`${url}/realtime/v1/api/broadcast`, {
+    method: "POST",
+    headers: { apikey: publicKey ?? "", "Content-Type": "application/json" },
+    body: JSON.stringify({ messages: [{ topic, event, payload: {} }] }),
+    keepalive: true,
+  }).catch(() => {}); // They also look on their own now and then.
+
+type Hear = () => void;
+
+/** Anyone with the code can send on this line, so it only ever says "go and look". What is true comes from the database. */
+function open(code: string) {
+  const all = new Map<string, Set<Hear>>();
+  const tell = (event: string) => all.get(event)?.forEach((hear) => hear());
+  const on = (event: string, hear: Hear) => {
+    if (!all.has(event)) all.set(event, new Set());
+    all.get(event)!.add(hear);
+    return () => void all.get(event)!.delete(hear);
+  };
+  // One line for everyone, and one for only this person. A message costs one for each browser that hears it.
+  const up = new Set<string>();
+  const channels = server ? [`booth:${code}`, `booth:${code}:${myId()}`].map((topic) => {
+    const channel = server.channel(topic);
+    return channel
+      .on("broadcast", { event: "*" }, ({ event }) => tell(`heard ${event}`))
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") up.add(topic);
+        else up.delete(topic);
+        if (live()) tell("ready");
+      });
+  }) : [];
+  const live = () => up.size === 2;
   return {
-    send: (event, data) => void (up && channel.send({ type: "broadcast", event, payload: data as object })),
-    on,
-    ready: (run) => {
-      if (up) run();
+    live,
+    /** Everyone hears this, even when this browser's own line is down. */
+    send: (event: string) => void (live() ? channels[0].send({ type: "broadcast", event, payload: {} }) : post(`booth:${code}`, event)),
+    /** Only `to` hears this. */
+    whisper: (to: string, event: string) => post(`booth:${code}:${to}`, event),
+    on: (event: string, hear: Hear) => on(`heard ${event}`, hear),
+    /** Runs once connected, and again after every reconnect. */
+    ready: (run: () => void) => {
+      if (live()) run();
       return on("ready", run);
     },
-    present: () => (up ? new Set(Object.keys(channel.presenceState())) : null),
-    close: () => void server!.removeChannel(channel),
+    close: () => channels.forEach((channel) => server!.removeChannel(channel)),
   };
 }
 
-const wires = new Map<string, { wire: Wire; users: number }>();
+const wires = new Map<string, { wire: ReturnType<typeof open>; users: number }>();
 
 /** The line everyone in a booth shares. Call `release` when done. */
 export function wireTo(code: string) {

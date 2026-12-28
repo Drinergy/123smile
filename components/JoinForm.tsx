@@ -4,10 +4,12 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { parseCode } from "@/lib/booth";
 import { boothExists } from "@/lib/room";
+import { useReady } from "@/lib/useReady";
 import { Icon } from "./art";
 
 export function JoinForm({ primary }: { primary?: boolean }) {
   const router = useRouter();
+  const ready = useReady();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; at: number }>();
@@ -46,7 +48,7 @@ export function JoinForm({ primary }: { primary?: boolean }) {
           aria-describedby={error ? "invite-error" : undefined}
           onInput={() => setError(undefined)}
         />
-        <button type="submit" className={`button ${primary ? "red" : "dark"}`} disabled={busy}>Join <Icon name="arrow" /></button>
+        <button type="submit" className={`button ${primary ? "red" : "dark"}`} disabled={busy || !ready}>Join <Icon name="arrow" /></button>
       </div>
       {/* A new key each time, so the same message is read out again. */}
       {error && <p key={error.at} id="invite-error" className="error" role="alert"><Icon name="alert" />{error.text}</p>}

@@ -1,8 +1,8 @@
-import { capturesOf, saveCapture } from "./captures";
+import { capturesOf, saveCapture } from "./captures.ts";
 
 /** The set being taken, and who is in it. Only they get its photos and clips. */
 export type Sharing = { id: string; cast: string[] } | null;
-type Note = { have: string[] } | { ask: true } | { want: string } | { file: string; type: string; size: number };
+type Note = { set?: string } & ({ have: string[] } | { ask: true } | { want: string } | { file: string; type: string; size: number });
 
 const CHUNK = 16 * 1024; // Every browser can send this much in one message.
 const FULL = 1024 * 1024;
@@ -21,7 +21,7 @@ export function sharePrints(sharing: () => Sharing) {
   const lines = new Map<string, RTCDataChannel>();
   const coming = new Map<string, string>(); // Which capture is on its way, and from whom.
 
-  const tell = (to: string, note: Note) => lines.get(to)?.readyState === "open" && lines.get(to)!.send(JSON.stringify(note));
+  const tell = (to: string, note: Note) => lines.get(to)?.readyState === "open" && lines.get(to)!.send(JSON.stringify({ ...note, set: sharing()?.id }));
   const allowed = (id: string) => sharing()?.cast.includes(id);
 
   const offer = (to: string) => {
@@ -29,12 +29,18 @@ export function sharePrints(sharing: () => Sharing) {
     if (set && allowed(to)) tell(to, { have: originals(set.id) });
   };
   const offerAll = () => lines.forEach((_, to) => offer(to));
+  const askAll = () => lines.forEach((_, to) => tell(to, { ask: true }));
+  /** For when the set or who is inside changes. */
+  const refresh = () => {
+    offerAll();
+    askAll();
+  };
 
   async function deliver(line: RTCDataChannel, round: string, key: string) {
     const data = capturesOf(round).get(key);
     if (data === undefined) return;
     const blob = new Blob([data], { type: typeof data === "string" ? "" : data.type });
-    line.send(JSON.stringify({ file: key, type: blob.type, size: blob.size } satisfies Note));
+    line.send(JSON.stringify({ set: round, file: key, type: blob.type, size: blob.size } satisfies Note));
     for (let at = 0; at < blob.size; at += CHUNK) {
       if (line.bufferedAmount > FULL) await new Promise<void>((go) => { line.onbufferedamountlow = line.onclose = () => go(); });
       line.send(await blob.slice(at, at + CHUNK).arrayBuffer()); // Throws once closed, which ends the delivery.
@@ -72,6 +78,7 @@ export function sharePrints(sharing: () => Sharing) {
       }
       if (!set || !allowed(from)) return;
       const note: Note = JSON.parse(data);
+      if (note.set !== set.id) return; // One of them hasn't heard of the new set yet. They ask again when they do.
       if ("ask" in note) offer(from);
       else if ("have" in note) {
         const mine = new Set(originals(set.id));
@@ -92,8 +99,8 @@ export function sharePrints(sharing: () => Sharing) {
     lines.delete(id);
     let missing = false;
     for (const [key, from] of coming) if (from === id) missing = coming.delete(key);
-    if (missing) lines.forEach((_, to) => tell(to, { ask: true })); // Someone else may have it by now.
+    if (missing) askAll(); // Someone else may have it by now.
   }
 
-  return { add, remove, offerAll };
+  return { add, remove, offerAll, refresh };
 }

@@ -236,8 +236,7 @@ Friendly pills that press in slightly.
 - **Shape:** full pill (99px), 3.375rem minimum height, 0.75rem 1.625rem padding, bold label, optional icon at a 0.6rem gap.
 - **Red:** photo white on deep red for the step that moves the booth forward, at most one per task.
 - **Dark:** photo white on charcoal for supporting actions such as Join and Start now. Copy invite link is red while the host is alone, then dark once Start turns red.
-- **Light:** charcoal on white with a soft shadow, for buttons on top of a photo such as Turn on camera. Dark buttons vanish against hair.
-- **Light:** charcoal on photo white, for controls sitting on a homepage photo.
+- **Light:** charcoal on white with a soft shadow, for buttons on top of a photo such as Turn on camera and the homepage photo's own. Dark buttons vanish against hair.
 - **Round controls:** 2.75rem photo white icon buttons: microphone, then camera off. They sit in the top right corner of your own picture, and in the header as outlines once the picture is of the whole group, so they never cover a face. Deep red on hover, and the microphone stays deep red while muted. The camera button hides while a photo is being counted down; the microphone never does. The editor has the microphone at its top left when others are in the booth.
 - **Microphone off mark:** a small crossed-out microphone after the name of anyone in the waiting room who can't be heard.
 - **Line:** charcoal label in a 2px charcoal outline, no fill. For real actions that should not compete: Keep decorating, Take another set, and, in the small size, Save photos only, Save video only and Leave.
@@ -245,7 +244,7 @@ Friendly pills that press in slightly.
 - **Hover:** red goes to #bf3a27, dark to #3b3835, light to deep cream, line fills with deep red and a photo white label, and the icon on links and submit buttons slides 3px right.
 - **Active:** scales to 0.97.
 - **Focus:** 3px charcoal outline, 3px away. This is the global focus style.
-- **Disabled:** every button turns deep cream with soft charcoal text. The label says why, as in "Waiting for one more".
+- **Disabled:** every button turns deep cream with soft charcoal text. The label says why, as in "Finishing your video".
 
 ### Text link
 Medium charcoal with a 1px charcoal underline, 0.2em below, that thickens to 2px on hover. It is the quiet partner to a button, for going somewhere or trying again. Anything that saves, changes or clears something is a button. In the top bar it has no underline until hover or focus. Undo is an icon with a label, never underlined.

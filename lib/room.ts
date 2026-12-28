@@ -1,154 +1,189 @@
-import { useEffect, useMemo, useSyncExternalStore } from "react";
-import { newCode, type Booth } from "./booth";
-import { myId } from "./me";
-import { server, wireTo } from "./wire";
+import { useEffect, useRef, useSyncExternalStore } from "react";
+import { isFull, newCode, type Booth, type LayoutId } from "./booth";
+import { myId, mySecret } from "./me";
+import { ask, wireTo } from "./wire";
 
-// With Supabase keys, booths live in its `booths` table (supabase/migrations/) and reach every device.
-// Without them they live in localStorage, and sync between tabs of one browser only.
+// Booths live in the database (supabase/migrations/), which decides who may change what.
 
-const KEEP_MS = 24 * 60 * 60 * 1000;
+const BEAT_MS = 15_000; // The database frees a seat after 40 seconds without one.
+const RETRY_MS = 3_000;
 
-const key = (code: string) => `booth:${code}`;
-const changes = new EventTarget();
-const changed = () => changes.dispatchEvent(new Event("change"));
+const listeners = new Set<() => void>();
+const changed = () => listeners.forEach((run) => run());
+const subscribe = (run: () => void) => {
+  listeners.add(run);
+  return () => void listeners.delete(run);
+};
 
-type Kept = { booth: Booth | null; version: number };
-const kept = new Map<string, Kept>();
-const keep = (code: string, next: Kept) => {
-  if (next.version < (kept.get(code)?.version ?? 0)) return;
+let marked: { at: number; saved: boolean } | undefined;
+/** Whether this person saved is known here first, and still when the booth is over or their seat is gone. */
+function mark(booth: Booth) {
+  if (!booth.round || booth.round.at !== marked?.at) return booth;
+  const saved = booth.round.saved.filter((id) => id !== myId());
+  return { ...booth, round: { ...booth.round, saved: marked.saved ? [...saved, myId()] : saved } };
+}
+
+const kept = new Map<string, Booth | null>();
+const plain = (booth: Booth) => JSON.stringify({ ...booth, now: 0 });
+function keep(code: string, answer: Booth | null) {
+  const old = kept.get(code);
+  // A booth ends after a day, but whoever is still looking at their photos may save them.
+  const next = answer ? mark(answer) : (old?.round?.cast.some((p) => p.id === myId()) ? { ...old, people: [], hostId: "" } : null);
+  // Answers can arrive out of order.
+  if (next && old && (next.version < old.version || (next.version === old.version && next.now < old.now) || plain(next) === plain(old))) return;
+  if (next === old) return;
   kept.set(code, next);
   changed();
-};
+}
+
+let reachable = true;
+function reach(can: boolean) {
+  if (reachable === can) return;
+  reachable = can;
+  changed();
+}
 
 let ahead = 0; // How far the server's clock is ahead of this device's.
 let quickest = Infinity;
 /** The same moment on every device in the booth. */
 export const now = () => Date.now() + ahead;
-/** Time for a tap to reach every screen, so they all count together. */
-export const LEAD_MS = server ? 900 : 300;
 
-async function call<T>(name: string, args: object): Promise<T> {
-  const { data, error } = await server!.rpc(name, args);
-  if (error) throw new Error(error.message);
-  return data as T;
-}
+const mine = () => ({ p_me: myId(), p_secret: mySecret() });
 
-async function read(code: string) {
+/** Every call answers with the booth as it is now. */
+async function talk(code: string, name: string, args: object = {}) {
   const asked = Date.now();
-  const found = await call<{ booth: Booth; version: number; now: number } | null>("read_booth", { p_code: code });
-  const took = Date.now() - asked;
-  if (found && took < quickest) {
-    quickest = took;
-    ahead = Math.round(found.now - (asked + took / 2));
-  }
-  keep(code, found ?? { booth: null, version: 0 });
-  return kept.get(code)!;
-}
-
-/** Throws when the server can't be reached. */
-export async function boothExists(code: string) {
-  return server ? (await read(code)).booth !== null : localStorage.getItem(key(code)) !== null;
-}
-
-/** Throws when the server can't be reached. */
-export async function createBooth(layout: Booth["layout"]) {
-  purge();
-  for (;;) {
-    const code = newCode();
-    const booth: Booth = { layout, code, hostId: myId(), people: [], createdAt: Date.now() };
-    if (server) {
-      if (await call<boolean>("open_booth", { p_code: code, p_state: booth })) return code;
-    } else if (!(await boothExists(code))) {
-      localStorage.setItem(key(code), JSON.stringify(booth));
-      changed();
-      return code;
+  try {
+    const booth = await ask<Booth | null>(name, { p_code: code, ...args });
+    const took = Date.now() - asked;
+    if (booth && took < quickest) {
+      quickest = took;
+      ahead = Math.round(booth.now - (asked + took / 2));
     }
+    reach(true);
+    keep(code, booth);
+    return booth;
+  } catch (error) {
+    if (!(error as { code?: string }).code) reach(false);
+    throw error;
   }
 }
 
-/** Drops this browser's booths older than a day. The server drops its own. */
-export function purge() {
-  for (const k of Object.keys(localStorage)) {
-    if (k.startsWith("booth:") && !(JSON.parse(localStorage.getItem(k)!).createdAt > Date.now() - KEEP_MS)) localStorage.removeItem(k);
+/** Changes the booth, then has everyone else look. */
+async function change(code: string, name: string, args: object = {}) {
+  const wire = wireTo(code);
+  const before = kept.get(code)?.version;
+  try {
+    const booth = await talk(code, name, { ...mine(), ...args });
+    if (booth?.version !== before) wire.send("booth");
+    return booth;
+  } finally {
+    wire.release();
   }
-  changed();
-  indexedDB.deleteDatabase("captures"); // Photos were kept here before they stayed in memory.
 }
+
+export type Seat = { name: string; mic: boolean; camera: boolean };
+/** Takes a seat, keeps it, or tells the others what is on. Throws when the server can't be reached. */
+export const stay = (code: string, { name, mic, camera }: Seat) => change(code, "stay", { p_name: name, p_mic: mic, p_camera: camera });
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function push(code: string, change: (booth: Booth) => Booth) {
-  for (let tries = 0; tries < 6; tries++) {
+const asked = new Map<string, number>();
+
+/** What each of these may do is up to `act` in the database. */
+export async function act(code: string, what: "start" | "clear" | "tap" | "saved" | "unsaved" | "decorating" | "decorated") {
+  const old = kept.get(code);
+  if (old?.round && (what === "saved" || what === "unsaved")) {
+    marked = { at: old.round.at, saved: what === "saved" };
+    kept.set(code, mark(old));
+    changed();
+  }
+  // Sent twice, these could take the next photo or clear the next set. The page catches up and the person can press again.
+  const once = what === "start" || what === "clear" || what === "tap";
+  const about = what.slice(-5) === "saved" ? "saved" : what.slice(0, 7);
+  const turn = (asked.get(about) ?? 0) + 1;
+  asked.set(about, turn);
+  for (let tries = 0; tries < (once ? 1 : 4); tries++) {
+    if (tries) await pause(500 * 2 ** (tries - 1)); // The page says it is reconnecting.
+    if (asked.get(about) !== turn) return; // They changed their mind since.
     try {
-      const { booth, version } = kept.get(code) ?? (await read(code));
-      if (!booth) return;
-      const next = change(booth);
-      if (JSON.stringify(next) === JSON.stringify(booth)) return;
-      const written = await call<number | null>("write_booth", { p_code: code, p_state: next, p_version: version });
-      if (written === null) {
-        await read(code); // Someone else was first. Make the change again on top of theirs.
-        continue;
-      }
-      keep(code, { booth: next, version: written });
-      const wire = wireTo(code);
-      wire.send("booth", { booth: next, version: written });
-      return wire.release();
-    } catch {
-      await pause(300 * 2 ** tries);
-    }
+      return void (await change(code, "act", { p_what: what }));
+    } catch {}
   }
 }
 
-let writing = Promise.resolve();
-export function updateBooth(code: string, change: (booth: Booth) => Booth) {
-  if (server) return void (writing = writing.then(() => push(code, change)));
-  const raw = localStorage.getItem(key(code));
-  if (!raw) return;
-  localStorage.setItem(key(code), JSON.stringify(change(JSON.parse(raw))));
-  changed();
+export function leaveBooth(code: string) {
+  const wire = wireTo(code);
+  wire.send("left"); // First, because a closing page may not get to say anything after the call.
+  wire.release();
+  change(code, "leave").catch(() => {}); // The seat frees itself soon.
 }
 
-const subscribe = (notify: () => void) => {
-  window.addEventListener("storage", notify);
-  changes.addEventListener("change", notify);
-  return () => {
-    window.removeEventListener("storage", notify);
-    changes.removeEventListener("change", notify);
-  };
-};
+/** Throws when the server can't be reached. */
+export const boothExists = async (code: string) => (await talk(code, "read_booth")) !== null;
 
-/** undefined while loading, null when there is no such booth. */
-export function useBooth(code: string): Booth | null | undefined {
+/** Throws when the server can't be reached, or with code P0429 when this address opened too many. */
+export async function createBooth(layout: LayoutId) {
+  for (;;) {
+    const code = newCode();
+    if (await ask<boolean>("open_booth", { p_code: code, p_layout: layout, ...mine() })) return code;
+  }
+}
+
+/** Keeps the booth up to date, and keeps this person's seat while they have one. `undefined` while loading, null when there is no such booth. */
+export function useBooth(code: string, seat: Seat | null): Booth | null | undefined {
+  const latest = useRef(seat);
+  const sync = useRef((_: "look" | "stay") => {});
+
   useEffect(() => {
-    if (!server) return;
-    let gone = false;
-    const refresh = async () => {
-      while (!gone) {
-        try {
-          return void (await read(code));
-        } catch {
-          await pause(3000);
-        }
-      }
+    let over = false;
+    let busy = false;
+    let next: "look" | "stay" | null = null;
+    const run = async (how: "look" | "stay") => {
+      if (over) return;
+      if (busy) return void (next = next === "stay" ? next : how);
+      busy = true;
+      try {
+        const mySeat = latest.current;
+        const booth = await (how === "stay" && mySeat ? stay(code, mySeat) : talk(code, "read_booth"));
+        // Losing the connection for a while gives the seat away.
+        if (how === "look" && booth && latest.current && !isFull(booth) && !booth.people.some((p) => p.id === myId())) next = "stay";
+      } catch {} // Tried again below.
+      busy = false;
+      const then = next;
+      next = null;
+      if (then) run(then);
     };
-    refresh();
+    sync.current = run;
+    run("stay");
+
     const wire = wireTo(code);
-    // A closed laptop or a dead phone never says it left, so one of the others frees its seat.
-    const sweep = () => {
-      const here = gone ? null : wire.present();
-      if (here && [...here].sort()[0] === myId()) updateBooth(code, (b) => ({ ...b, people: b.people.filter((p) => here.has(p.id)) }));
-    };
-    const offs = [wire.on("booth", (next: Kept) => keep(code, next)), wire.ready(refresh), wire.on("gone", () => setTimeout(sweep, 5000))];
+    const offs = [wire.ready(() => run("stay")), wire.on("booth", () => run("look")), wire.on("left", () => setTimeout(run, 1500, "look"))];
+    let last = Date.now();
+    const beat = setInterval(() => {
+      if (reachable && wire.live() && Date.now() - last < BEAT_MS) return; // Without the line, nobody says when to look.
+      last = Date.now();
+      run("stay");
+    }, RETRY_MS);
+    const back = () => !document.hidden && run("stay");
+    addEventListener("pageshow", back);
+    document.addEventListener("visibilitychange", back);
     return () => {
-      gone = true;
+      over = true;
+      clearInterval(beat);
+      removeEventListener("pageshow", back);
+      document.removeEventListener("visibilitychange", back);
       offs.forEach((off) => off());
       wire.release();
     };
   }, [code]);
-  const raw = useSyncExternalStore(
-    subscribe,
-    () => (server ? kept.get(code)?.booth : localStorage.getItem(key(code))),
-    () => undefined,
-  );
-  return useMemo(() => (typeof raw === "string" ? JSON.parse(raw) : raw), [raw]) as Booth | null | undefined;
+
+  useEffect(() => {
+    latest.current = seat;
+    if (seat) sync.current("stay");
+  }, [seat?.name, seat?.mic, seat?.camera]);
+
+  return useSyncExternalStore(subscribe, () => kept.get(code), () => undefined);
 }
+
+export const useReachable = () => useSyncExternalStore(subscribe, () => reachable, () => true);

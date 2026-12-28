@@ -36,3 +36,8 @@ export function onCapture(run: () => void) {
 
 /** Everyone's photos and clips for one round, updated as they arrive. */
 export const useCaptures = (round: string) => useSyncExternalStore(onCapture, () => capturesOf(round), () => NONE);
+
+/** Nothing outlives the page but this: which set it had photos of. */
+export const rememberTaken = (round: string) => sessionStorage.setItem("taken", round);
+/** A reload lost them. They may still come back from the others. */
+export const lostToReload = (round: string, captures: Captures) => !captures.size && sessionStorage.getItem("taken") === round;

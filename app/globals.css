@@ -184,6 +184,8 @@ form label { font-weight: 600; }
 @media (max-width: 22rem) { .room-code:has(+ .controls) { display: none; } }
 .room-code strong, .hint strong, .notice strong { font-family: var(--display), sans-serif; letter-spacing: 0.08em; }
 
+.offline { position: fixed; z-index: 5; left: 50%; bottom: 1rem; translate: -50% 0; width: max-content; max-width: calc(100% - 2rem); padding: 0.6rem 1.25rem; border-radius: 1.5rem; background: var(--ink); color: var(--photo); font-weight: 500; }
+
 main:has(> .create) { display: grid; }
 .create { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); grid-template-rows: auto 1fr; column-gap: clamp(2rem, 5vw, 5rem); padding: 1.5rem var(--gutter) 3rem; }
 .create-intro p { margin-top: 0.9rem; font-size: 1.125rem; }

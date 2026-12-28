@@ -28,21 +28,29 @@ export type ThemeId = (typeof THEMES)[number]["id"];
 export const FIRST_THEME: ThemeId = "cutouts";
 export type LayoutId = (typeof LAYOUTS)[number]["id"];
 
-export type Person = { id: string; name: string; decorating?: boolean; mic?: boolean; camera?: boolean };
+export type Person = { id: string; name: string; mic: boolean; camera: boolean; decorating: boolean };
+/** As the database shows it, see `show_booth` in supabase/migrations/. */
 export type Booth = {
   code: string;
-  hostId: string;
-  hostName?: string;
   layout: LayoutId;
+  version: number;
+  /** The server's clock when it answered. */
+  now: number;
+  /** Whoever opened the booth. */
+  ownerId: string;
+  /** Whoever starts the photos: the owner, or someone else while the owner is out. */
+  hostId: string;
+  hostName: string | null;
   people: Person[];
-  createdAt: number;
-  round?: Round;
+  /** In the photos, not saved, and quiet for a few minutes at most. */
+  away: string[];
+  round: Round | null;
   /** The host cleared a set, so guests are told where it went. */
-  cleared?: boolean;
+  cleared: boolean;
 };
 
 /** One set of photos. `shots` holds when each photo's count starts. The cast is fixed at the start, so nobody's place moves if someone leaves. */
-export type Round = { at: number; shots: number[]; cast: { id: string; name: string }[]; saved?: string[] };
+export type Round = { at: number; shots: number[]; cast: { id: string; name: string }[]; saved: string[] };
 
 // No 0/O or 1/I/L: people read these out loud.
 const ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
@@ -62,62 +70,16 @@ export function parseCode(input: string) {
 
 export const isFull = (booth: Booth) => booth.people.length >= MAX_PEOPLE;
 
-/** Adds the person, or updates them if they are already in. Returns the booth unchanged when it is full. */
-export function withPerson(booth: Booth, person: Person): Booth {
-  const known = booth.people.some((p) => p.id === person.id);
-  if (!known && isFull(booth)) return booth;
-  return {
-    ...booth,
-    hostName: person.id === booth.hostId ? person.name : booth.hostName,
-    people: known ? booth.people.map((p) => (p.id === person.id ? person : p)) : [...booth.people, person],
-  };
-}
-
-export const withoutPerson = (booth: Booth, id: string): Booth => ({
-  ...booth,
-  people: booth.people.filter((p) => p.id !== id),
-});
-
-/** Puts someone back after a reload, if they are in the photos. A full booth stays full, but they can still see their set. */
-export function withReturning(booth: Booth, id: string): Booth {
-  const seat = booth.round?.cast.find((p) => p.id === id);
-  return seat && !booth.people.some((p) => p.id === id) ? withPerson(booth, seat) : booth;
-}
-
-/** Kept on the round, so it survives a reload and goes when the photos do. */
-export const withSaved = (booth: Booth, id: string, saved: boolean): Booth =>
-  booth.round ? { ...booth, round: { ...booth.round, saved: [...(booth.round.saved ?? []).filter((p) => p !== id), ...(saved ? [id] : [])] } } : booth;
-
-export const withoutRound = (booth: Booth): Booth => ({ ...booth, round: undefined, cleared: true });
-
-/** Tells the host who would lose work if they cleared the photos now. */
-export const withDecorating = (booth: Booth, id: string, decorating: boolean): Booth => ({
-  ...booth,
-  people: booth.people.map((p) => (p.id === id ? { ...p, decorating } : p)),
-});
-
-/** Tells the others whether they can hear and see this person. */
-export const withLive = (booth: Booth, id: string, live: { mic: boolean; camera: boolean }): Booth => ({
-  ...booth,
-  people: booth.people.map((p) => (p.id === id ? { ...p, ...live } : p)),
-});
-
 const BEAT_MS = 1000;
 /** Half a second into "smile", so nobody is caught saying "three". */
 const SHUTTER_MS = 3500;
+/** `act` in supabase/migrations/ waits this long between taps too. */
 const CYCLE_MS = 5500;
 
 export type Phase = { frame: number; beat: "ready" | 1 | 2 | 3 | "smile" | "look" | "done" };
 
-export const withRound = (booth: Booth, now: number): Booth => ({
-  ...booth,
-  cleared: undefined,
-  round: { at: now, shots: [], cast: booth.people.map(({ id, name }) => ({ id, name })) },
-});
-
-/** Where a round is. Each photo waits as "ready" until someone starts its count, and is taken as "look" starts. */
+/** Where a round is. Each photo waits as "ready" until someone taps, and is taken as "look" starts. */
 export function phaseAt({ shots }: Pick<Round, "shots">, now: number, frames: number): Phase {
-  if (!shots) return { frame: frames - 1, beat: "done" }; // Saved before each photo had its own start.
   if (!shots.length) return { frame: 0, beat: "ready" };
   const frame = shots.length - 1;
   const into = now - shots[frame];
@@ -125,13 +87,6 @@ export function phaseAt({ shots }: Pick<Round, "shots">, now: number, frames: nu
   if (into >= CYCLE_MS) return frame + 1 < frames ? { frame: frame + 1, beat: "ready" } : { frame, beat: "done" };
   if (into >= SHUTTER_MS) return { frame, beat: "look" };
   return { frame, beat: ([1, 2, 3, "smile"] as const)[Math.floor(into / BEAT_MS)] };
-}
-
-/** Starts the count for the next photo, `lead` after the tap so it reaches every screen first. Extra taps while one is on its way change nothing. */
-export function withShot(booth: Booth, now: number, frames: number, lead = 300): Booth {
-  const { round } = booth;
-  if (!round || phaseAt(round, now, frames).beat !== "ready" || round.shots.at(-1)! > now) return booth;
-  return { ...booth, round: { ...round, shots: [...round.shots, now + lead] } };
 }
 
 export const roundSeconds = (frames: number) => Math.ceil((frames * CYCLE_MS) / 1000);
