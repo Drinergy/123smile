@@ -1,5 +1,5 @@
 import { Fragment, type CSSProperties, type ReactNode } from "react";
-import type { LayoutId, ThemeId } from "@/lib/booth";
+import type { LayoutId, Printed, ThemeId } from "@/lib/booth";
 import { framesOf, THEMES } from "@/lib/booth";
 import type { LookId } from "@/lib/design";
 
@@ -117,12 +117,20 @@ export function SplitFrame({ pose, you, children }: { pose: number; you?: ReactN
   return <GroupFrame pose={pose} people={[you, null]}>{children}</GroupFrame>;
 }
 
+/** Before anyone is in the photos. */
+const NOBODY: Printed = { names: ["You", "Me"] };
+/** How much room words take, in ordinary letters. Emoji and Chinese, Japanese and Korean letters are about twice as wide. */
+const lettersIn = (words: string) => [...words].reduce((n, letter) => n + (letter > "\u2e7f" || /[MW]/.test(letter) ? 2 : /[mw]|\p{Lu}/u.test(letter) ? 1.5 : 1), 0);
+
 /** The printed sheet: theme paper with a layout of frames. `frame` draws each photo. */
-export function Sheet({ theme, layout, frame, children }: { theme: ThemeId; layout: LayoutId; frame?: (n: number) => ReactNode; children?: ReactNode }) {
+export function Sheet({ theme, layout, print = NOBODY, frame, children }: { theme: ThemeId; layout: LayoutId; print?: Printed; frame?: (n: number) => ReactNode; children?: ReactNode }) {
   return (
     <div className={`sheet theme-${theme} layout-${layout}`}>
       <div className="frames">{Array.from({ length: framesOf(layout) }, (_, i) => <Fragment key={i}>{frame ? frame(i) : <SplitFrame pose={i} />}</Fragment>)}</div>
-      <p className="foot"><span>{THEMES.find((t) => t.id === theme)!.foot}</span></p>
+      {THEMES.find((t) => t.id === theme)!.lines(print).map((line, i) => {
+        const [side, words] = typeof line === "string" ? ["center", line] : Object.entries(line)[0];
+        return <p key={i} className={`print-line line-${i + 1} ${side}`} style={{ "--n": lettersIn(words) } as CSSProperties}><span>{words}</span></p>;
+      })}
       {children}
     </div>
   );
@@ -193,7 +201,7 @@ const SCRAPS = [
   { at: [94, 78], fly: [5, -3.5], turn: -80, size: 1.5, paper: "sage" },
 ];
 
-/** Offcuts that fly out from behind a fresh print and drop off the table. The leaves are the ones on the first frame. */
+/** Offcuts that fly out from behind a fresh print and drop off the table. */
 export function Scraps() {
   return (
     <span className="scraps" aria-hidden="true">

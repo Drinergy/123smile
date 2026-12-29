@@ -139,7 +139,7 @@ There are two worlds with a hard border between them. The app's own chrome stays
 - Flat cut-paper fields and people on cream.
 - Tight, heavy Space Grotesk capitals against quiet DM Sans.
 - White photo stock with a small tilt and a soft shadow.
-- Specific printed themes, each with its own art and its own line.
+- Printed frames that are real things (a ticket, a newspaper, a receipt), with the people's own names and date on them.
 
 ## Colors
 
@@ -186,7 +186,7 @@ Space Grotesk shouts in tight capitals, DM Sans talks normally, and Caveat is so
 - **Body** (400, 1.0625rem, 1.55): everything else, capped at 62ch.
 - **Label** (600, 1.0625rem, 1.55): form labels and names under seats. Button labels are 700 at a 1.15 line height.
 - **Small** (400, 0.9375rem, 1.55): supporting notes, option labels (600) and small buttons (700).
-- **Hand** (700, 1.3rem to 4rem, about 1): notes on photo stock, vacant seats and two of the printed theme lines.
+- **Hand** (700, 1.3rem to 4rem, about 1): notes on photo stock and vacant seats.
 
 Booth codes are Space Grotesk bold with 0.08em tracking, so people can read them aloud.
 
@@ -221,7 +221,7 @@ Fields, controls and people are flat. Only photo objects are lifted, with one so
 
 ## Shapes
 
-Paper is square-cornered: sheets, seats, photos and the contact sheet have no radius. Controls are rounded: full pills for buttons, 0.75rem for inputs, 0.9rem for options. The viewfinder has a slight 0.5rem corner. Some themes round their frames as part of the print (3cqi for Jeepney, 6cqi for Kilig and In bloom).
+Paper is square-cornered: sheets, seats, photos and the contact sheet have no radius. Controls are rounded: full pills for buttons, 0.75rem for inputs, 0.9rem for options. The viewfinder has a slight 0.5rem corner.
 
 Large fields have one uneven curved edge, as if cut by hand: the wave on the red section, the sage field behind the preview, the blush and beige corners on booth screens. Tape is a rough polygon in red at 0.9 opacity.
 
@@ -251,7 +251,7 @@ Medium charcoal with a 1px charcoal underline, 0.2em below, that thickens to 2px
 
 ### Options
 Picture-first radio cards for layouts on the create page, and frames, filters and ink colors in the editor.
-- **Default:** deep cream, 0.9rem corners, a 4rem swatch of the repeating theme paper or a 6.75rem charcoal layout diagram, then the label.
+- **Default:** deep cream, 0.9rem corners, a tiny real print of their own first photo in that frame, or a 6.75rem charcoal layout diagram, then the label.
 - **Hover:** #e2d6c1.
 - **Selected:** photo white with a 3px inset red ring.
 - **Focus:** 3px charcoal outline, 2px away. The native radio stays in place, invisible, over the whole card.
@@ -280,18 +280,16 @@ The signature. `SplitFrame` is a 4:3 box with two equal columns and no gap. The 
 
 ### Printed sheet
 `Sheet` is the finished-print object: theme paper, a layout of split frames and one printed line. Everything on it scales with its own width through container units, so a small preview and a large one are the same print.
-- **Ground:** `--ground` sets the paper color. `--art-top` and `--art-base` are single 200-unit-wide SVGs pinned to the top and bottom at full width, so motifs stay whole.
-- **Room for art:** `--top` and `--base` reserve that space as a percentage of sheet width. Defaults are 5 and 14; themes run from 9 to 27 at the top and 23 to 36 at the base.
-- **Frames:** 8cqi side padding and 5cqi gaps. Themes may add a white or colored outline, round the corners or, for Front page, turn photos grayscale.
-- **Printed line:** `foot` text sits on a solid plate by default so it reads over any art. Themes that drop the plate print on a clear area made for it, such as Jeepney's sign, Airmail's card or Birthday's icing.
+- **Ground:** `--ground` is one flat color. `--art-top` and `--art-base` are 1200-unit-wide SVGs pinned to the top and bottom. `--art-side` is a strip that repeats down the sheet a whole number of times: sprocket holes, ticket bites, curtain folds.
+- **Room for art:** `--top` and `--base` reserve that space as a percentage of sheet width.
+- **Frames:** 9cqi side padding and 4cqi gaps, the same on every frame, so stickers stay on the same faces when it changes. Curtain call adds a gold outline and Front page turns photos black and white.
+- **Printed lines:** each frame lists its lines in `lib/booth.ts` from the names and date, never the booth code: anyone who saw the photo could walk in. They shrink to fit and sit on clear paper. Names over 36 letters become "Mara & 5 more".
+- **Type:** Anton (`--poster`), Bodoni Moda (`--serif`), IBM Plex Mono (`--mono`) and Pirata One (`--blackletter`) are for printed frames only, and load when a frame needs them.
 - **Layouts:** one, two, three or six frames. Six is two columns by three rows; the others are a single column.
-- **Exceptions:** Airmail and Picnic draw their borders and checks in CSS and use art only at the base. Front page has a masthead instead of top art.
 - **Plain:** the homepage strip uses photo white, 5cqi padding, 3.6cqi gaps and a handwritten note instead of a printed line.
 
-### Repeating theme paper
-The same `theme-*` class without `sheet` gives a repeating pattern. It fills theme option swatches and the paper behind the waiting-room seats. `--u` sets its scale: 1rem by default and 0.6rem in swatches. A theme needs both forms: repeating paper for surfaces of any shape, composed art for sheets.
-
-The twelve themes are Cutouts, Fiesta, Airmail, Jeepney, Time zones, Kilig, Player 2, Calamansi, In bloom, Front page, Picnic and Birthday.
+### The twelve frames
+Studio, After dark, Negative, Ticket, Front page, Boarding pass, Receipt, Passport, Jeepney, Gingham, Curtain call and Kilig. Each is a printed object people know, carried by its type and layout. None is a row of drawn motifs around the photos. All art is our own.
 
 ### Camera screen
 One row: the whole group live, in the exact places and crops of the print, a huge count, and the real themed sheet filling up as photos are taken. On portrait screens the group sits on top with the count and sheet below, all in one view.
@@ -301,7 +299,7 @@ One row: the whole group live, in the exact places and crops of the print, a hug
 - **Shutter:** four sheets of cut paper (sage, beige, blush, then red on top) slap in from the corners and meet over the group, hold for a blink, then slide away from the shot. Under 1s in all. They are the same curved sheets that sit in the corners of the pages. The shot is then held until the next count. The homepage strip uses the same shutter. Never a drawing of camera parts.
 
 ### Reveal
-The print and its video lie together like two photos on a table, with one column of text beside them. The print is in front, tilted -3deg, and always the larger object: it is sized by the height of the window (`--tall` per layout) and capped at 30vw. The video is the same print, moving, at 70% of its width, tucked behind its right edge and tilted 3deg. From 75rem up, the narrow layouts give the video more room (85% for a strip, 75% for two up), the pair and the text sit centered together, and the heading grows until it fills its line with its ticks. Every photo plays the clip of its own shot. A handwritten white label says which one moves. Tapping the video pauses it, and a round charcoal play mark shows only then. Under reduced motion it starts paused.
+The print and its video lie together like two photos on a table, with one column of text beside them. The print is in front, tilted -3deg, and always the larger object: it is sized by the height of the window (`--tall`, from the layout and the frame) and capped at 30vw. The video is the same print, moving, at 70% of its width, tucked behind its right edge and tilted 3deg. From 75rem up, the narrow layouts give the video more room (85% for a strip, 75% for two up), the pair and the text sit centered together, and the heading grows until it fills its line with its ticks. Every photo plays the clip of its own shot. A handwritten white label says which one moves. Tapping the video pauses it, and a round charcoal play mark shows only then. Under reduced motion it starts paused.
 
 While the video is being made, its photos come up from dark over the time it needs. If it fails, that strip goes away and the error offers "Try again". On phones the pair is capped near half the screen height so the first button stays in view; a one-photo print has its video below it instead of beside it.
 
@@ -309,26 +307,26 @@ Decorating comes first, then saving, and the red button moves along: "Decorate y
 
 "Take another set" is an outline button for the host, set apart from the save group. It opens a small photo-white dialog that names who hasn't saved and who is still decorating, with a charcoal "Keep these" first and focused. Nothing in it is red, because red means go ahead. It doesn't ask once everyone has saved. Guests are told in the waiting room that the last set was cleared. A reload brings people in the photos straight back to them.
 
-The saved sheet is redrawn on a canvas by `lib/keepsakes.ts` at 1200px wide, upright and without a shadow. A new theme with a gradient ground needs a matching case there.
+The saved sheet is redrawn on a canvas by `lib/keepsakes.ts` at 1200px wide, upright and without a shadow. It draws the ground, art and lines from the page, so a new frame needs nothing there.
 
  People in a frame overlap by one pixel so the paper never shows between people.
 
 ### Editor
 A full-screen `<dialog>` opened from the reveal by the "Decorate your photos" button. The print stands upright on cream; tools sit on photo white. Wide screens put the panel on the right. Portrait screens put it below the print, and a tall strip scrolls so faces stay big enough to decorate.
-- **Tabs:** Frames, Stickers, Text, Filters. It opens on Frames, since this is the only place a theme is picked. Every print wears Cutouts until then. Semi-bold labels with a 3px red underline on the open one.
+- **Tabs:** Frames, Stickers, Text, Filters. It opens on Frames, since this is the only place a theme is picked. Every print wears Studio until then. Semi-bold labels with a 3px red underline on the open one.
 - Decorations go on the photos only, and the video takes just the frame. The screens don't explain this.
 - **Stickers:** twelve flat die-cut shapes in `components/stickers.tsx`, each a silhouette with an 11-unit white edge and a few details on top. Same rules as cut-paper people: no shading, no fonts inside the drawing.
 - **Lettering:** Caveat with a contrasting edge, in white, black, red, yellow or blue. Long text shrinks to stay on the print.
-- **Filters:** color matrices in `lib/design.ts`, used by both the page and the saved file. They change people only, never the paper.
+- **Filters:** a color mix, then a curve for each of red, green and blue, like film, in `lib/design.ts`. Used by both the page and the saved file. Whites stay near white and skin stays skin. They change people only, never the paper.
 - **Selection:** a dashed charcoal outline, a red round handle for size and turn, and five round tool buttons below. Dragging always has another way: tap the print, arrow keys, + and -, [ and ], or the buttons, whose tooltips name the keys. Undo also answers to Ctrl+Z and ⌘Z.
-- On phones the frame swatches are 3.25rem tall, so a third row shows and people know to scroll.
+- Tiny prints in the Frames tab show the whole frame, scaled to fit a 4:5 box.
 - Positions are hundredths of the sheet's width, with y counted from the top of the first photo, so a design looks the same at any size and stays on the same faces when the frame changes.
 - Tapping beside the print, or opening Frames or Filters, lets go of the selected item.
-- **Scraps:** as the print finishes coming out, nine paper offcuts fly out from behind it once and drop off the table: leaves from the Cutouts frame and small round bits, behind all words and buttons. The heading's ticks draw themselves at the same moment. This is the only place either happens. No stars or generic confetti.
+- **Scraps:** as the print finishes coming out, nine paper offcuts fly out from behind it once and drop off the table: cut-paper leaves and small round bits, behind all words and buttons. The heading's ticks draw themselves at the same moment. This is the only place either happens. No stars or generic confetti.
 - Wide screens get the reveal's red corner and one set of ticks. Phones and tablets get neither.
 
 ### Seats
-Six white photo prints on Cutouts paper. An occupied seat shows live video, or a cut-paper person while the camera is off, with the name below. A vacant seat is sage, beige or blush with a handwritten guess at who is coming, such as "lola?". A new arrival drops in over 0.6s.
+Six white photo prints on beige paper. An occupied seat shows live video, or a cut-paper person while the camera is off, with the name below. A vacant seat is sage, beige or blush with a handwritten guess at who is coming, such as "lola?". A new arrival drops in over 0.6s.
 
 ### Contact sheet
 A charcoal film strip with cream sprocket holes and six square portraits, one circled in red by hand with a Caveat note. It appears once on the homepage.
@@ -340,15 +338,15 @@ A charcoal film strip with cream sprocket holes and six square portraits, one ci
 - **Do** use charcoal (#1f1f1f) for text on Booth Red fields, and photo white for labels on Deep Red buttons.
 - **Do** use `Paper` when a person has no camera picture.
 - **Do** size everything on a printed sheet in cqi, so it scales with the print.
-- **Do** give each theme a specific subject, a repeating paper, composed sheet art and its own printed line.
-- **Do** put the printed line on a plate, or on a clear area drawn for it.
+- **Do** give each theme a real printed object to be, and type that belongs to it.
+- **Do** print names and the date where that object would have them.
 - **Do** honor reduced motion. The build cuts every animation and transition to 0.01ms.
 
 ### Don't:
 - **Don't** set cream or white text on Booth Red (#e65d48) below very large display sizes.
 - **Don't** use red for body text on cream; it reaches only 3.07:1.
 - **Don't** let theme colors reach buttons, inputs, headings or page backgrounds.
-- **Don't** use the repeating theme paper as a printed sheet's background; it crops motifs at the edges.
+- **Don't** decorate a frame with rows of icons, or copy a template from Pinterest, Etsy or Canva.
 - **Don't** put a gap, border or divider between the two halves of a frame.
 - **Don't** use Caveat for headings, labels or controls.
 - **Don't** add the lift shadow to page sections, inputs, options or ordinary buttons.

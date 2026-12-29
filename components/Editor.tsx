@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
-import { THEMES, type Booth } from "@/lib/booth";
-import { edgeOf, fitWords, INKS, LOOKS, matrixOf, settle, type Design, type Ink, type Item, type LookId } from "@/lib/design";
+import { THEMES, type Booth, type Printed, type ThemeId } from "@/lib/booth";
+import { edgeOf, fitWords, INKS, LOOKS, lookOf, settle, type Design, type Ink, type Item, type LookId } from "@/lib/design";
 import { GroupFrame, Icon, Sheet, Ticks } from "./art";
 import { Choice } from "./Choice";
 import { StickerArt, STICKERS } from "./stickers";
@@ -20,9 +20,9 @@ const placeStyle = (item: Item) =>
 const inside = (item: Item) => (item.kind === "text" ? item.words : <StickerArt art={item.art} />);
 
 /** The person's own version of the print. The saved file is drawn from this. */
-export function DecoratedSheet({ design, layout, photos, children, above }: { design: Design; layout: Booth["layout"]; photos: (frame: number) => ReactNode[]; children?: ReactNode; above?: ReactNode }) {
+export function DecoratedSheet({ design, layout, print, photos, children, above }: { design: Design; layout: Booth["layout"]; print: Printed; photos: (frame: number) => ReactNode[]; children?: ReactNode; above?: ReactNode }) {
   return (
-    <Sheet theme={design.theme} layout={layout} frame={(n) => <GroupFrame pose={n} people={photos(n)} look={design.look} />}>
+    <Sheet theme={design.theme} layout={layout} print={print} frame={(n) => <GroupFrame pose={n} people={photos(n)} look={design.look} />}>
       <div className="placed-layer">
         {children ?? design.items.map((item) => <span key={item.id} className={`placed ${item.kind}`} style={placeStyle(item)}>{inside(item)}</span>)}
       </div>
@@ -36,10 +36,15 @@ export function LookFilters() {
   return (
     <svg className="look-filters" aria-hidden="true">
       {LOOKS.map(({ id }) => {
-        const matrix = matrixOf(id);
-        return matrix && (
+        const look = lookOf(id);
+        return look && (
           <filter key={id} id={`look-${id}`} colorInterpolationFilters="sRGB">
-            <feColorMatrix values={[...matrix.map(([r, g, b, add]) => [r, g, b, 0, add].join(" ")), "0 0 0 1 0"].join(" ")} />
+            <feColorMatrix values={[...look.matrix.map(([r, g, b, add]) => [r, g, b, 0, add].join(" ")), "0 0 0 1 0"].join(" ")} />
+            <feComponentTransfer>
+              <feFuncR type="table" tableValues={look.curves[0].join(" ")} />
+              <feFuncG type="table" tableValues={look.curves[1].join(" ")} />
+              <feFuncB type="table" tableValues={look.curves[2].join(" ")} />
+            </feComponentTransfer>
           </filter>
         );
       })}
@@ -60,9 +65,9 @@ const STEP = 2;
 
 /** What a short frame pushed up, for when a tall one is back. */
 export type Low = Map<number, { wanted: number; got: number }>;
-type EditorProps = { booth: Booth; photos: (frame: number) => ReactNode[]; design: Design; onChange: (design: Design) => void; onDone: () => void; mic: ReactNode; low: Low };
+type EditorProps = { booth: Booth; print: Printed; photos: (frame: number) => ReactNode[]; design: Design; onChange: (design: Design) => void; onDone: () => void; mic: ReactNode; low: Low };
 
-export function Editor({ booth, photos, design, onChange, onDone, mic, low }: EditorProps) {
+export function Editor({ booth, print, photos, design, onChange, onDone, mic, low }: EditorProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -251,7 +256,7 @@ export function Editor({ booth, photos, design, onChange, onDone, mic, low }: Ed
 
   const panels: Record<Tab, ReactNode> = {
     Frames: (
-      <Choice legend="Frame" name="theme" options={THEMES} value={design.theme} onChange={(theme) => (remember(), onChange({ ...design, theme }))} swatch={(id) => <i className={`swatch theme-${id}`} />} />
+      <Choice legend="Frame" name="theme" options={THEMES} value={design.theme} onChange={(theme) => (remember(), onChange({ ...design, theme }))} swatch={(id: ThemeId) => <i className="tiny" aria-hidden="true"><Sheet theme={id} layout="one" print={print} frame={() => <GroupFrame pose={0} people={photos(0)} />} /></i>} />
     ),
     Stickers: (
       <div className="tray" onKeyDown={(event) => selected && press(event, selected)}>
@@ -333,8 +338,8 @@ export function Editor({ booth, photos, design, onChange, onDone, mic, low }: Ed
   return (
     <dialog ref={dialog} className="editor" aria-labelledby="editor-title" onClose={onDone} onKeyDown={pressUndo}>
       <div className="stage" ref={stage} onClick={tapPaper}>
-        <div className={`bench layout-${booth.layout}`}>
-          <DecoratedSheet design={design} layout={booth.layout} photos={photos} above={grips}>
+        <div className={`bench layout-${booth.layout} theme-${design.theme}`}>
+          <DecoratedSheet design={design} layout={booth.layout} print={print} photos={photos} above={grips}>
             {design.items.map((item) => (
               <button
                 key={item.id}

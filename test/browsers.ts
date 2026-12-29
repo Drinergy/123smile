@@ -161,7 +161,7 @@ describe("booth", { concurrency: 3 }, () => {
 
   test("Back and Leave ask before losing photos, and an error doesn't lose them", async (t) => {
     const page = await person(t, "#c22");
-    await openBooth(page, "Mara", "one");
+    await openBooth(page, "MAMA WOWIE MOMMY GWE", "one"); // The widest letters, as many as a name can have.
     await press(page, "Start now");
     await tap(page);
     await page.waitForSelector(".film", { timeout: 40_000 });
@@ -185,9 +185,19 @@ describe("booth", { concurrency: 3 }, () => {
     await page.evaluate(() => (window as unknown as { heal: () => void }).heal());
     await press(page, "Step back in");
     await until(() => photos(page), (list) => JSON.stringify(list) === JSON.stringify(before), "photos survive an error");
+    await press(page, "Decorate your photos");
+    await page.waitForSelector(".tiny .print-line");
+    await page.evaluate(() => document.fonts.ready);
+    const cut = await page.$$eval(".tiny .sheet", (sheets) => sheets.flatMap((sheet) => [...sheet.querySelectorAll(".print-line")].filter((line) => line.firstElementChild!.getBoundingClientRect().width > line.getBoundingClientRect().width + 1).map((line) => `${sheet.className}: ${line.textContent}`)));
+    assert.deepEqual(cut, [], "every printed line fits its paper");
+    assert.ok(await page.$('aria/Receipt[role="radio"]'), "a frame is read out by its name alone");
+    await press(page, "Done");
+    const drawn = () => page.evaluate(() => Object.keys(sessionStorage).filter((key) => key.startsWith("frame:")).length);
+    assert.equal(await drawn(), 1);
     await press(page, "Leave");
     await press(page, "Leave anyway");
     await page.waitForFunction(() => location.pathname === "/");
+    await until(drawn, (kept) => kept === 0, "leaving erases what was drawn on the photos");
   });
 
   test("no question about photos a reload already lost", async (t) => {

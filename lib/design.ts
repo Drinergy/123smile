@@ -1,19 +1,47 @@
 import { FIRST_THEME, type ThemeId } from "./booth.ts";
 
-/** Rows of red, green, blue: how much of each channel goes in, then what is added (0 to 1). Used by the page and the saved file. */
+/** Rows of red, green, blue: how much of each channel goes in, then what is added (0 to 1). */
 export type Matrix = readonly (readonly [number, number, number, number])[];
+/** Colors are mixed first. Then each channel follows its curve, like film: evenly spaced points from black to white. Used by the page and the saved file. */
+export type Look = { matrix: Matrix; curves: readonly [red: readonly number[], green: readonly number[], blue: readonly number[]] };
+
+/** More or less color, without changing how bright anything is. */
+const color = (much: number): Matrix => {
+  const gray = [0.2126, 0.7152, 0.0722].map((n) => n * (1 - much));
+  return [0, 1, 2].map((row) => [0, 1, 2].map((c) => gray[c] + (row === c ? much : 0)).concat(0) as unknown as Matrix[number]);
+};
+/** Skin comes from red and green, so blemishes stay soft when blue counts for little. */
+const GRAY: Matrix = [[0.38, 0.55, 0.07, 0], [0.38, 0.55, 0.07, 0], [0.38, 0.55, 0.07, 0]];
 
 export const LOOKS = [
-  { id: "plain", label: "As it was", matrix: null },
-  { id: "mono", label: "Black and white", matrix: [[0.33, 0.65, 0.12, -0.05], [0.33, 0.65, 0.12, -0.05], [0.33, 0.65, 0.12, -0.05]] },
-  { id: "golden", label: "Golden hour", matrix: [[1.1, 0.08, 0, 0.03], [0.04, 1, 0, 0.01], [0, 0.06, 0.72, 0]] },
-  { id: "faded", label: "Left in the sun", matrix: [[0.66, 0.15, 0.02, 0.15], [0.05, 0.74, 0.02, 0.13], [0.05, 0.15, 0.6, 0.12]] },
-  { id: "disposable", label: "Disposable", matrix: [[1.28, 0, 0, -0.12], [0, 1.24, 0.02, -0.08], [0, 0.08, 1.02, 0]] },
-  { id: "rosy", label: "Rosy", matrix: [[1.04, 0.06, 0.06, 0.04], [0, 0.88, 0.05, 0.02], [0, 0.08, 0.94, 0.05]] },
-] as const satisfies readonly { id: string; label: string; matrix: Matrix | null }[];
+  { id: "plain", label: "As it was", look: null },
+  { id: "bright", label: "Booth light", look: { matrix: color(0.94), curves: [[0.03, 0.34, 0.63, 0.86, 1], [0.03, 0.335, 0.625, 0.86, 1], [0.045, 0.345, 0.635, 0.875, 1]] } },
+  { id: "soft", label: "Soft film", look: { matrix: color(0.86), curves: [[0.06, 0.3, 0.57, 0.8, 0.965], [0.06, 0.29, 0.55, 0.785, 0.955], [0.075, 0.285, 0.525, 0.75, 0.92]] } },
+  { id: "gold", label: "Gold film", look: { matrix: color(1.08), curves: [[0.025, 0.28, 0.575, 0.83, 0.99], [0.03, 0.26, 0.535, 0.785, 0.96], [0.045, 0.235, 0.465, 0.69, 0.87]] } },
+  { id: "night", label: "Night shift", look: { matrix: color(0.92), curves: [[0.01, 0.195, 0.5, 0.8, 0.99], [0.035, 0.235, 0.505, 0.775, 0.965], [0.075, 0.28, 0.52, 0.745, 0.91]] } },
+  { id: "faded", label: "Old album", look: { matrix: color(0.68), curves: [[0.15, 0.34, 0.565, 0.775, 0.93], [0.125, 0.315, 0.54, 0.75, 0.9], [0.13, 0.295, 0.495, 0.685, 0.82]] } },
+  { id: "silver", label: "Silver print", look: { matrix: GRAY, curves: [[0.015, 0.22, 0.52, 0.81, 0.985], [0.015, 0.22, 0.52, 0.81, 0.985], [0.015, 0.22, 0.52, 0.81, 0.985]] } },
+  { id: "coin", label: "Coin booth", look: { matrix: GRAY, curves: [[0.075, 0.235, 0.56, 0.84, 0.985], [0.055, 0.205, 0.525, 0.805, 0.955], [0.04, 0.17, 0.475, 0.745, 0.885]] } },
+] as const satisfies readonly { id: string; label: string; look: Look | null }[];
 
 export type LookId = (typeof LOOKS)[number]["id"];
-export const matrixOf = (look: LookId): Matrix | null => LOOKS.find((l) => l.id === look)!.matrix;
+export const lookOf = (id: LookId): Look | null => LOOKS.find((l) => l.id === id)!.look;
+
+/** Recolors pixels the way the page's SVG filter does. Safari has no canvas filters. */
+export function develop(data: Uint8ClampedArray, { matrix, curves }: Look) {
+  const tables = curves.map((points) =>
+    Uint8ClampedArray.from({ length: 256 }, (_, v) => {
+      const at = (v / 255) * (points.length - 1);
+      const from = Math.min(Math.floor(at), points.length - 2);
+      return 255 * (points[from] + (at - from) * (points[from + 1] - points[from]));
+    }),
+  );
+  const mixed = new Uint8ClampedArray(3); // Rounds, and keeps to 0 to 255.
+  for (let i = 0; i < data.length; i += 4) {
+    for (let c = 0; c < 3; c++) mixed[c] = matrix[c][0] * data[i] + matrix[c][1] * data[i + 1] + matrix[c][2] * data[i + 2] + matrix[c][3] * 255;
+    for (let c = 0; c < 3; c++) data[i + c] = tables[c][mixed[c]];
+  }
+}
 
 export const INKS = [
   { id: "#fffdf9", label: "White" },

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
-import { FIRST_THEME, isFull, LAYOUTS, MAX_PEOPLE, type Booth } from "@/lib/booth";
+import { isFull, LAYOUTS, MAX_PEOPLE, type Booth } from "@/lib/booth";
 import { forgetExcept, lostToReload, useCaptures } from "@/lib/captures";
 import { comeBack, forgetMe, myId, openElsewhere, remember, surelyMe } from "@/lib/me";
 import { readyPlayers } from "@/lib/keepsakes";
@@ -23,7 +23,7 @@ const stayHere = () => history.state?.stay || history.pushState({ ...history.sta
 /** Erases every set but this one, with what people drew and wrote on it. A reload keeps those. */
 function forget(round?: string) {
   forgetExcept(round);
-  for (const key of Object.keys(sessionStorage)) if (key.startsWith("design:") && key !== `design:${round}`) sessionStorage.removeItem(key);
+  for (const key of Object.keys(sessionStorage)) if (key.startsWith("frame:") && key !== `frame:${round}`) sessionStorage.removeItem(key);
 }
 
 const labelOf = (list: readonly { id: string; label: string }[], id: string) => list.find((o) => o.id === id)!.label;
@@ -285,7 +285,7 @@ function Waiting({ booth, me, camera, video, videos, unreachable }: WaitingProps
         <p>{booth.cleared && !isHost ? `${host} cleared the last set. Fix your hair, the next one’s coming.` : count < MAX_PEOPLE ? "Grab a snack, fix your hair, or just wait." : isHost ? "Nobody left to wait for. Hit start when you’re ready." : `Last chance to fix your hair before ${host} hits start.`}</p>
       </div>
 
-      <ul className={`people theme-${FIRST_THEME}`} aria-label="People in the booth">
+      <ul className="people" aria-label="People in the booth">
         {Array.from({ length: MAX_PEOPLE }, (_, i) => {
           const p = booth.people[i];
           if (!p) return <li key={`empty-${i}`} className="seat empty" aria-hidden="true"><div className="seat-photo vacant"><span>{SAVED_FOR[i - 1]}</span></div></li>;

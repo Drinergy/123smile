@@ -1,20 +1,37 @@
 export const MAX_PEOPLE = 6;
 
-/** `foot` is printed at the bottom of the strip. The paper itself is in app/themes.css. */
+/** What a frame prints: who is in the photos, and when. Never the booth code, which lets anyone who sees the photo walk in. */
+export type Printed = { names: string[]; at?: number };
+
+/** Six long names in one line would be too small to read. */
+export function together(names: string[], and = " & ") {
+  const all = [names.slice(0, -1).join(", "), names.at(-1)].filter(Boolean).join(and);
+  return all.length <= 36 ? all : `${names[0]}${and}${names.length - 1} more`;
+}
+const day = ({ at }: Printed) => (at ? new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "Today");
+/** The day again, as the number on a ticket or receipt: 291226. */
+const number = ({ at }: Printed) => (at ? new Date(at).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "2-digit" }).replaceAll("/", "") : "123");
+const COUNT = ["One", "Two", "Three", "Four", "Five", "Six"];
+/** The two lines of letters at the bottom of a passport. */
+const readable = (words: string) => words.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase().replace(/[^A-Z0-9]+/g, "<").slice(0, 30).padEnd(30, "<");
+
+type Line = string | { left: string } | { right: string };
+type Theme = { id: string; label: string; lines: (print: Printed) => Line[] };
+/** `lines` are centered unless they say otherwise. Where each one goes, and the paper, are in app/themes.css. */
 export const THEMES = [
-  { id: "cutouts", label: "Cutouts", foot: "1 2 3 SMILE!" },
-  { id: "fiesta", label: "Fiesta", foot: "Fiesta!" },
-  { id: "airmail", label: "Airmail", foot: "Wish you were here" },
-  { id: "jeepney", label: "Jeepney", foot: "Barkada trip" },
-  { id: "timezones", label: "Time zones", foot: "What time is it there?" },
-  { id: "kilig", label: "Kilig", foot: "kilig!" },
-  { id: "player2", label: "Player 2", foot: "Player 2 has joined" },
-  { id: "calamansi", label: "Calamansi", foot: "Extra calamansi" },
-  { id: "bloom", label: "In bloom", foot: "Look at us, blooming" },
-  { id: "frontpage", label: "Front page", foot: "The Daily Smile" },
-  { id: "picnic", label: "Picnic", foot: "Who brought the ants?" },
-  { id: "birthday", label: "Birthday", foot: "Make a wish" },
-] as const;
+  { id: "studio", label: "Studio", lines: (p) => [{ left: "1 2 3 SMILE!" }, { right: day(p) }] },
+  { id: "dark", label: "After dark", lines: (p) => [{ left: day(p) }, { right: "1 2 3 SMILE!" }, together(p.names)] },
+  { id: "film", label: "Negative", lines: (p) => [{ left: "Smile 400" }, { right: `No. ${number(p)}` }, { left: together(p.names) }, { right: day(p) }] },
+  { id: "ticket", label: "Ticket", lines: (p) => [`Admit ${COUNT[p.names.length - 1]}`, day(p), "Front row", number(p), { left: together(p.names) }, { left: "Keep this half." }] },
+  { id: "frontpage", label: "Front page", lines: (p) => ["The Daily Smile", { left: day(p) }, { right: `Edition ${number(p)}` }, `${together(p.names)} ${p.names.length > 1 ? "seen together" : "seen smiling"}`, "Witnesses say nobody blinked."] },
+  { id: "boarding", label: "Boarding pass", lines: (p) => [{ left: "Boarding pass" }, { right: "1 2 3 SMILE!" }, { left: "Here" }, { right: "There" }, { left: day(p) }, { right: `Gate ${number(p)}` }, { left: together(p.names) }] },
+  { id: "receipt", label: "Receipt", lines: (p) => ["1 2 3 SMILE!", `No. ${number(p)}`, day(p), { left: together(p.names) }, { right: `x${p.names.length}` }, { left: "Blinks" }, { right: "x0" }, { left: "Total" }, { right: "All smiles" }, "No refunds on faces made."] },
+  { id: "passport", label: "Passport", lines: (p) => [{ left: "Republic of Smiles" }, { left: `Issued ${day(p)}` }, { left: together(p.names) }, readable(`P ${p.names.join(" ")}`), readable(`${number(p)} 1 2 3 smile`)] },
+  { id: "route", label: "Jeepney", lines: (p) => [together(p.names, " – "), "Via 1 2 3 SMILE!", "Barya lang po sa umaga"] },
+  { id: "gingham", label: "Gingham", lines: (p) => [together(p.names), day(p)] },
+  { id: "curtain", label: "Curtain call", lines: (p) => [together(p.names), day(p)] },
+  { id: "kilig", label: "Kilig", lines: (p) => [{ left: together(p.names) }, { right: day(p) }, "kilig"] },
+] as const satisfies readonly Theme[];
 
 export const LAYOUTS = [
   { id: "one", label: "One big one", frames: 1 },
@@ -27,7 +44,7 @@ export const framesOf = (layout: LayoutId) => LAYOUTS.find((l) => l.id === layou
 
 export type ThemeId = (typeof THEMES)[number]["id"];
 /** What every print wears until its owner picks a frame in the editor. */
-export const FIRST_THEME: ThemeId = "cutouts";
+export const FIRST_THEME: ThemeId = "studio";
 export type LayoutId = (typeof LAYOUTS)[number]["id"];
 
 export type Person = { id: string; name: string; mic: boolean; camera: boolean; decorating: boolean };

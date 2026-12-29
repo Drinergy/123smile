@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MAX_PEOPLE, newCode, parseCode, phaseAt, slotSize } from "./booth.ts";
+import { MAX_PEOPLE, newCode, parseCode, phaseAt, slotSize, THEMES, together } from "./booth.ts";
 
 test("reads a code from a link or typed text", () => {
   assert.equal(parseCode(" 7f3kqm "), "7F3KQM");
@@ -26,4 +26,20 @@ test("every group fills the whole photo", () => {
     const area = Array.from({ length: n }, (_, i) => slotSize(n, i)).reduce((sum, [w, h]) => sum + w * h, 0);
     assert.equal(area, 1200 * 900, `${n} people`);
   }
+});
+
+test("every frame prints something real for one to six people", () => {
+  const names = ["Mara", "Jo", "Christopher John", "Zoë", "小林", "Bea"];
+  for (const { id, lines } of THEMES)
+    for (let n = 1; n <= names.length; n++)
+      for (const line of lines({ names: names.slice(0, n), at: Date.UTC(2026, 11, 29, 12) })) {
+        const words = typeof line === "string" ? line : Object.values(line)[0];
+        assert.ok(words && !/undefined|NaN|Invalid/.test(words), `${id} for ${n}: ${words}`);
+      }
+});
+
+test("names are listed while they fit, then counted", () => {
+  assert.equal(together(["Mara"]), "Mara");
+  assert.equal(together(["Mara", "Jo", "Bea"]), "Mara, Jo & Bea");
+  assert.equal(together(Array(6).fill("Christopher John")), "Christopher John & 5 more");
 });

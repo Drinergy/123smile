@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { FIRST_THEME, framesOf, phaseAt, roundSeconds, slotSize, type Booth, type Phase, type Round } from "@/lib/booth";
 import { captureKey, capturesOf, clipKey, saveCapture, spareKey, useCaptures, type Captures, lostToReload, rememberTaken } from "@/lib/captures";
-import { BARE, matrixOf, type Design } from "@/lib/design";
+import { BARE, lookOf, type Design } from "@/lib/design";
 import { AT_ONCE, filmSheet, joinClips, printSheet, recordingType, saveFiles } from "@/lib/keepsakes";
 import { act, now } from "@/lib/room";
 import { takePhoto } from "@/lib/useCamera";
@@ -157,6 +157,7 @@ export function Shoot({ booth, round, me, camera, video, videos }: Props) {
         <Sheet
           theme={FIRST_THEME}
           layout={booth.layout}
+          print={printOf(booth, round)}
           frame={(n) => (n < frame || photos(n).some(Boolean) ? <GroupFrame pose={n} people={photos(n)} /> : <div className="split unexposed" />)}
         />
       </div>
@@ -170,6 +171,8 @@ type RevealProps = Pick<Props, "booth" | "round" | "me"> & {
   heading: React.RefObject<HTMLHeadingElement | null>;
   mic: React.ReactNode;
 };
+
+const printOf = (booth: Booth, round: Round) => ({ names: round.cast.map((p) => p.name), at: round.at });
 
 export const listNames = (people: { name: string }[]) => new Intl.ListFormat("en").format(people.map((p) => p.name));
 
@@ -200,7 +203,7 @@ function Reveal({ booth, round, me, captures, photos, heading, mic }: RevealProp
         photos={photos}
         design={printed}
         onDecorate={() => setEditing(true)}
-        print={<DecoratedSheet design={design} layout={booth.layout} photos={photos} />}
+        print={<DecoratedSheet design={design} layout={booth.layout} print={printOf(booth, round)} photos={photos} />}
         intro={
           <>
             <h1 ref={heading} tabIndex={-1}>{round.cast.length === 1 ? "Look at you." : round.cast.length === 2 ? "Look at you two." : "Look at you all."} <Ticks /></h1>
@@ -235,6 +238,7 @@ function Reveal({ booth, round, me, captures, photos, heading, mic }: RevealProp
       {editing && (
         <Editor
           booth={booth}
+          print={printOf(booth, round)}
           photos={photos}
           design={design}
           onChange={setDesign}
@@ -255,7 +259,7 @@ const same = (a: Design, b: Design) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Each person decorates their own copy. It lasts as long as the tab, so a reload doesn't lose it. */
 function useDesign(booth: Booth, round: Round) {
-  const key = `design:${booth.code}-${round.at}`;
+  const key = `frame:${booth.code}-${round.at}`;
   const [design, setDesign] = useState<Design>(() => {
     const kept = sessionStorage.getItem(key);
     return kept ? JSON.parse(kept) : BARE;
@@ -333,7 +337,7 @@ function Keepsakes({ booth, round, me, captures, photos, design, onDecorate, pri
   const count = sizes.filter(Boolean).length;
   const stills = [...captures].filter(([, data]) => typeof data === "string").map(([key, data]) => `${key}:${(data as string).length}`);
   const sheet = () => source.current!.querySelector<HTMLElement>(".sheet")!;
-  const print = useMade(`print ${stills} ${JSON.stringify(design)} ${printTries}`, () => printSheet(sheet(), matrixOf(design.look)));
+  const print = useMade(`print ${stills} ${JSON.stringify(design)} ${printTries}`, () => printSheet(sheet(), lookOf(design.look)));
   // Joining takes the longest and doesn't depend on the frame, so it only happens once.
   const mustJoin = !expecting && count > AT_ONCE;
   const joined = useMade(mustJoin ? `${sizes} ${stills} ${filmTries}` : "", (signal) => joinClips(sheet(), clips, signal), visible);
@@ -379,7 +383,7 @@ function Keepsakes({ booth, round, me, captures, photos, design, onDecorate, pri
 
   return (
     <>
-      <div className={`prints layout-${booth.layout}`}>
+      <div className={`prints layout-${booth.layout} theme-${design.theme}`}>
         <Scraps />
         <div className="reveal-sheet">{shown}</div>
         {!noVideo && (
@@ -390,7 +394,7 @@ function Keepsakes({ booth, round, me, captures, photos, design, onDecorate, pri
                 <video ref={player} src={`${filmUrl}#t=0.001`} style={{ aspectRatio: film.value.ratio }} muted loop playsInline />
               </button>
             ) : (
-              <Making key={`${design.theme} ${mustJoin}`} seconds={seconds}><DecoratedSheet design={{ ...BARE, theme: design.theme }} layout={booth.layout} photos={photos} /></Making>
+              <Making key={`${design.theme} ${mustJoin}`} seconds={seconds}><DecoratedSheet design={{ ...BARE, theme: design.theme }} layout={booth.layout} print={printOf(booth, round)} photos={photos} /></Making>
             )}
             <p className="film-note">{filmUrl ? "This one moves!" : "Your video, developing"}</p>
           </div>
@@ -431,7 +435,7 @@ function Keepsakes({ booth, round, me, captures, photos, design, onDecorate, pri
 
       {/* Upright and full size, so the files are drawn from the same layout people see. */}
       <div className="print-source" ref={source} aria-hidden="true">
-        <DecoratedSheet design={design} layout={booth.layout} photos={photos} />
+        <DecoratedSheet design={design} layout={booth.layout} print={printOf(booth, round)} photos={photos} />
       </div>
     </>
   );

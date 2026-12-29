@@ -1,64 +1,88 @@
-/* Repeating paper, for theme tiles and the waiting room. --u scales it. */
-[class*="theme-"] { --u: 1rem; }
-.theme-cutouts { background: #f3e6d2 url(/themes/cutouts.svg) 0 0 / calc(var(--u) * 8); }
-.theme-fiesta { background: #0e8f97 url(/themes/fiesta.svg) 0 0 / calc(var(--u) * 6.5); }
-.theme-airmail { background: linear-gradient(#f8f4ea 0 0) center / calc(100% - var(--u)) calc(100% - var(--u)) no-repeat, repeating-linear-gradient(-45deg, #d42f3a 0 calc(var(--u) * 0.7), #f8f4ea 0 calc(var(--u) * 1.2), #2456a6 0 calc(var(--u) * 1.9), #f8f4ea 0 calc(var(--u) * 2.4)); }
-.theme-jeepney { background: #d62a2f url(/themes/jeepney.svg) 0 0 / calc(var(--u) * 5); }
-.theme-timezones { background: #1b2342 url(/themes/timezones.svg) 0 0 / calc(var(--u) * 7); }
-.theme-kilig { background: #ffd0d6 url(/themes/kilig.svg) 0 0 / calc(var(--u) * 6.5); }
-.theme-player2 { background: #1b1446 url(/themes/player2.svg) 0 0 / calc(var(--u) * 5.5); }
-.theme-calamansi { background: #ffd83d url(/themes/calamansi.svg) 0 0 / calc(var(--u) * 6.5); }
-.theme-bloom { background: #1d5a42 url(/themes/bloom.svg) 0 0 / calc(var(--u) * 6.5); }
-.theme-frontpage { background: #e8e5dc url(/themes/frontpage.svg) 0 0 / calc(var(--u) * 7); }
-.theme-picnic { background: url(/themes/picnic.svg) 0 0 / calc(var(--u) * 9), linear-gradient(90deg, rgb(203 48 48 / 0.55) 50%, transparent 0) 0 0 / calc(var(--u) * 1.5), linear-gradient(rgb(203 48 48 / 0.55) 50%, transparent 0) 0 0 / 100% calc(var(--u) * 1.5) #fffaf0; }
-.theme-birthday { background: #f79ab4 url(/themes/birthday.svg) 0 0 / calc(var(--u) * 6.5); }
-
-/* Printed sheets: whole motifs composed above and below the photos, scaled to the sheet's own width.
-   --top and --base are the art's height as a share of that width. */
-.sheet { --top: 5; --base: 14; --ground: #fffdf9; }
-.sheet[class*="theme-"]:not(.theme-plain) { background: var(--art-top, none) top / 100% auto no-repeat, var(--art-base, none) bottom / 100% auto no-repeat, var(--ground); }
-.sheet .frames { padding: calc(var(--top) * 1cqi) 8cqi calc(var(--base) * 1cqi); }
-.sheet.theme-plain .frames { padding: 5cqi 5cqi 0; }
-.sheet.theme-cutouts { --top: 18; --base: 28; --ground: #f3e6d2; --art-top: url(/themes/cutouts-top.svg); --art-base: url(/themes/cutouts-base.svg); }
-.sheet.theme-fiesta { --top: 21; --base: 28; --ground: #0e8f97; --art-top: url(/themes/fiesta-top.svg); --art-base: url(/themes/fiesta-base.svg); }
-.sheet.theme-airmail { --top: 9; --base: 32; }
-.sheet.theme-jeepney { --top: 27; --base: 23; --ground: #d62a2f; --art-top: url(/themes/jeepney-top.svg); --art-base: url(/themes/jeepney-base.svg); }
-.sheet.theme-timezones { --top: 20; --base: 29; --ground: linear-gradient(90deg, #8cc4e8 50%, #1b2342 0); --art-top: url(/themes/timezones-top.svg); --art-base: url(/themes/timezones-base.svg); }
-.sheet.theme-kilig { --top: 20; --base: 28; --ground: #ffd0d6; --art-top: url(/themes/kilig-top.svg); --art-base: url(/themes/kilig-base.svg); }
-.sheet.theme-player2 { --top: 17; --base: 28; --ground: #1b1446; --art-top: url(/themes/player2-top.svg); --art-base: url(/themes/player2-base.svg); }
-.sheet.theme-calamansi { --top: 20; --base: 28; --ground: #ffd83d; --art-top: url(/themes/calamansi-top.svg); --art-base: url(/themes/calamansi-base.svg); }
-.sheet.theme-bloom { --top: 20; --base: 28; --ground: #1d5a42; --art-top: url(/themes/bloom-top.svg); --art-base: url(/themes/bloom-base.svg); }
-.sheet.theme-frontpage { --top: 26; --base: 23; --ground: #e8e5dc; --art-base: url(/themes/frontpage-base.svg); }
-.sheet.theme-picnic { --top: 10; --base: 28; }
-.sheet.theme-birthday { --top: 17; --base: 36; --ground: linear-gradient(#f79ab4 calc(100% - 4px), #fff 0); --art-top: url(/themes/birthday-top.svg); --art-base: url(/themes/birthday-base.svg); }
-/* Backgrounds can't measure the box they paint, so these borders and checks divide the width instead. */
-.sheet.theme-airmail:not(.theme-plain) { background: url(/themes/airmail-base.svg) 0 calc(100% - 0.6rem) / 100% auto no-repeat, linear-gradient(#f8f4ea 0 0) center / calc(100% - 1rem) calc(100% - 1rem) no-repeat, repeating-linear-gradient(-45deg, #d42f3a 0 0.7rem, #f8f4ea 0 1.2rem, #2456a6 0 1.9rem, #f8f4ea 0 2.4rem); }
-.sheet.theme-picnic:not(.theme-plain) { background: url(/themes/picnic-base.svg) bottom / 100% auto no-repeat, linear-gradient(90deg, rgb(203 48 48 / 0.45) 50%, transparent 0) 0 0 / 8.333%, linear-gradient(rgb(203 48 48 / 0.45) 50%, transparent 0) 0 0 / 100% 1.6rem #fffaf0; }
-
-/* The printed line, on a plate so it reads over any art. */
-.foot { position: absolute; inset: auto 0 2.5cqi; height: 9cqi; display: grid; place-items: center; max-width: none; }
-.foot span { padding: 0.12em 0.7em 0.16em; font: 700 6.4cqi/1.15 var(--display), sans-serif; letter-spacing: -0.02em; background: var(--ink); color: var(--cream); white-space: nowrap; }
-.theme-fiesta .foot span { background: #ffd23f; color: #1f1f1f; }
-.theme-airmail .foot { inset: auto auto 9cqi 9cqi; height: auto; }
-.theme-airmail .foot span { background: none; color: #2456a6; font: 700 9cqi/0.9 var(--hand), cursive; padding: 0; white-space: normal; width: 5.2em; }
-.theme-jeepney .foot { inset: 9.2cqi 0 auto; height: 9.6cqi; }
-.theme-jeepney .foot span { background: none; color: #a5151b; text-transform: uppercase; font-size: 8cqi; padding: 0; }
-.theme-timezones .foot span { background: #fff3c4; color: #1b2342; }
-.theme-kilig .foot span { background: #fff3f2; color: #b30d28; font: 700 9cqi/1 var(--hand), cursive; border-radius: 99px; }
-.theme-player2 .foot span { background: none; color: #5ff0c0; text-transform: uppercase; font-size: 5.6cqi; letter-spacing: 0.02em; }
-.theme-calamansi .foot span { background: #2c6e2b; color: #fff7c9; border-radius: 99px; }
-.theme-bloom .foot span { background: #fff6e6; color: #1d5a42; border-radius: 99px; }
-.theme-frontpage .foot { inset: 5cqi 8cqi auto; height: 17cqi; border-block: 0.6cqi solid #1f1f1f; }
-.theme-frontpage .foot span { background: none; color: #1f1f1f; padding: 0; text-transform: uppercase; font-size: 11.4cqi; line-height: 1; letter-spacing: -0.06em; }
-.theme-picnic .foot span { background: #fffaf0; color: #1f1f1f; }
-.theme-birthday .foot { inset-block-end: 1.5cqi; }
-.theme-birthday .foot span { background: none; color: #b3214a; font-size: 7.4cqi; }
-
-/* Frames take on the theme too. */
-.sheet:not(.theme-plain) .frames { gap: 5cqi; }
+/* Printed sheets. --top and --base are the room above and below the photos, as a share of the sheet's width.
+   The sides and gaps are the same on every frame, so changing it leaves stickers on the same faces.
+   Art comes in three pieces: top, base, and a side strip that repeats down the sheet. lib/keepsakes.ts redraws all of it. */
+.sheet { --top: 5; --base: 14; --ground: #fdfcf9; }
+.sheet .frames { padding: calc(var(--top) * 1cqi) 9cqi calc(var(--base) * 1cqi); gap: 4cqi; }
 .sheet .split { outline: 0 solid #fff; }
-.theme-jeepney .split { border-radius: 3cqi; outline-width: 1cqi; }
-.theme-player2 .split { outline-width: 1cqi; outline-color: #5ff0c0; }
-.theme-kilig .split, .theme-bloom .split { border-radius: 6cqi; }
+.sheet.theme-plain .frames { padding: 5cqi 5cqi 0; gap: 3.6cqi; }
+.sheet:not(.theme-plain) { background: var(--art-top, none) top / 100% auto no-repeat, var(--art-base, none) bottom / 100% auto no-repeat, var(--art-side, none) top / 100% auto no-repeat round, var(--ground); }
+
+/* A printed line shrinks until its --n letters fit, and stays in the middle of its row. --fit is the room it has, divided by how wide a letter is. */
+.print-line { position: absolute; inset-inline: 9cqi; margin: 0; max-width: none; white-space: nowrap; color: var(--print); font: 500 var(--size)/var(--big) var(--body), sans-serif; --size: min(var(--big), calc(var(--fit) / var(--n))); --big: 3cqi; --fit: 150cqi; }
+.print-line.left { text-align: left; }
+.print-line.right { text-align: right; }
+.print-line.center { text-align: center; }
+
+.theme-studio { --top: 9; --base: 17; --print: #1f1f1f; }
+.theme-studio .line-1 { bottom: 6.6cqi; font-weight: 700; font-family: var(--display); --big: 5.4cqi; letter-spacing: -0.02em; }
+.theme-studio .line-2 { bottom: 7cqi; }
+
+.theme-dark { --top: 14; --base: 32; --ground: #131211; --print: #f3ede1; }
+.theme-dark .line-1, .theme-dark .line-2 { top: 5.8cqi; }
+.theme-dark .line-3 { bottom: 5cqi; font: 400 var(--size)/var(--big) var(--poster), sans-serif; text-transform: uppercase; --big: 21cqi; --fit: 168cqi; }
+
+.theme-film { --top: 13; --base: 13; --ground: #1a120d; --print: #f2a33c; --art-side: url(/themes/film-side.svg); }
+.theme-film .print-line { font: 500 var(--size)/var(--big) var(--mono), monospace; text-transform: uppercase; }
+.theme-film :is(.line-1, .line-2) { top: 5.2cqi; }
+.theme-film :is(.line-3, .line-4) { bottom: 5.2cqi; }
+.theme-film .line-3 { --fit: 90cqi; }
+
+.theme-ticket { --top: 35; --base: 26; --ground: #6b1220; --print: #6b1220; --art-top: url(/themes/ticket-top.svg); --art-base: url(/themes/ticket-base.svg); --art-side: url(/themes/ticket-side.svg); }
+.theme-ticket .print-line { font: 400 var(--size)/var(--big) var(--poster), sans-serif; text-transform: uppercase; }
+.theme-ticket .line-1 { top: 7.2cqi; --big: 12cqi; letter-spacing: 0.02em; }
+.theme-ticket :is(.line-2, .line-3, .line-4) { top: 23.4cqi; --big: 5cqi; --fit: 48cqi; }
+.theme-ticket .line-2 { right: 63.7cqi; }
+.theme-ticket .line-3 { left: 36.3cqi; right: 36.3cqi; }
+.theme-ticket .line-4 { left: 63.7cqi; }
+.theme-ticket .line-5 { bottom: 12.6cqi; right: 38cqi; --big: 6cqi; --fit: 104cqi; }
+.theme-ticket .line-6 { bottom: 9.4cqi; right: 38cqi; --big: 2.3cqi; font: 500 var(--size)/var(--big) var(--body), sans-serif; text-transform: none; }
+
+.theme-frontpage { --top: 32; --base: 30; --ground: #ebe6da; --print: #1c1a18; --art-top: url(/themes/frontpage-top.svg); --art-base: url(/themes/frontpage-base.svg); }
 .theme-frontpage .split { filter: grayscale(1) contrast(1.15); }
-.theme-fiesta .split, .theme-calamansi .split, .theme-birthday .split, .theme-picnic .split, .theme-timezones .split { outline-width: 1cqi; }
+.theme-frontpage .line-1 { top: 5cqi; font: 400 var(--size)/var(--big) var(--blackletter), serif; --big: 15.4cqi; }
+.theme-frontpage :is(.line-2, .line-3) { top: 23.8cqi; --big: 2.7cqi; }
+.theme-frontpage .line-4 { bottom: 13.4cqi; font: 700 var(--size)/var(--big) var(--serif), serif; letter-spacing: -0.02em; --big: 9cqi; --fit: 152cqi; }
+.theme-frontpage .line-5 { bottom: 6.8cqi; font: italic 500 var(--size)/var(--big) var(--serif), serif; --big: 3.6cqi; --fit: 170cqi; }
+
+.theme-boarding { --top: 34; --base: 32; --ground: #f8f7f2; --print: #1d3fbb; --art-top: url(/themes/boarding-top.svg); --art-base: url(/themes/boarding-base.svg); }
+.theme-boarding :is(.line-1, .line-2) { top: 3.6cqi; color: #f8f7f2; font-weight: 700; font-family: var(--display); --big: 4cqi; }
+.theme-boarding :is(.line-3, .line-4) { top: 15.4cqi; font: 700 var(--size)/var(--big) var(--display), sans-serif; letter-spacing: -0.03em; --big: 10cqi; }
+.theme-boarding :is(.line-5, .line-6) { top: 27.6cqi; }
+.theme-boarding .line-7 { bottom: 17.6cqi; font: 700 var(--size)/var(--big) var(--display), sans-serif; --big: 5cqi; --fit: 138cqi; }
+
+.theme-receipt { --top: 35; --base: 52; --ground: #a9b8aa; --print: #2b2926; --art-top: url(/themes/receipt-top.svg); --art-base: url(/themes/receipt-base.svg); --art-side: url(/themes/receipt-side.svg); }
+.theme-receipt .print-line { font: 500 var(--size)/var(--big) var(--mono), monospace; --big: 3.1cqi; --fit: 134cqi; }
+.theme-receipt .line-1 { top: 10cqi; font-weight: 700; --big: 8cqi; }
+.theme-receipt .line-2 { top: 20.8cqi; }
+.theme-receipt .line-3 { top: 25.4cqi; }
+.theme-receipt :is(.line-4, .line-5) { bottom: 41.4cqi; }
+.theme-receipt :is(.line-6, .line-7) { bottom: 36.4cqi; }
+.theme-receipt :is(.line-8, .line-9) { bottom: 28.6cqi; font-weight: 700; --big: 4.6cqi; }
+.theme-receipt .line-10 { bottom: 8.4cqi; }
+
+.theme-passport { --top: 22; --base: 32; --ground: #f7ebe4; --print: #7c2038; --art-top: url(/themes/passport-top.svg); --art-base: url(/themes/passport-base.svg); --art-side: url(/themes/passport-side.svg); }
+.theme-passport .line-1 { top: 6.2cqi; font: 700 var(--size)/var(--big) var(--serif), serif; --big: 6.4cqi; }
+.theme-passport .line-2 { top: 14.4cqi; }
+.theme-passport .line-3 { bottom: 21.4cqi; font: 700 var(--size)/var(--big) var(--serif), serif; --big: 5.6cqi; --fit: 145cqi; }
+.theme-passport :is(.line-4, .line-5) { font: 500 var(--size)/var(--big) var(--mono), monospace; color: #2b2926; --big: 9cqi; --size: 4.5cqi; }
+.theme-passport .line-4 { bottom: 9.2cqi; }
+.theme-passport .line-5 { bottom: 4cqi; }
+
+.theme-route { --top: 31; --base: 26; --ground: #ffd21f; --print: #d3202a; --art-top: url(/themes/route-top.svg); --art-base: url(/themes/route-base.svg); --art-side: url(/themes/route-side.svg); }
+.theme-route .print-line { font: 400 var(--size)/var(--big) var(--poster), sans-serif; text-transform: uppercase; }
+.theme-route .line-1 { top: 8cqi; --big: 14cqi; --fit: 168cqi; }
+.theme-route .line-2 { top: 24cqi; color: #1a3f9c; --big: 4.4cqi; letter-spacing: 0.04em; }
+.theme-route .line-3 { bottom: 11.4cqi; color: #fff6d6; --big: 7.4cqi; }
+
+.theme-gingham { --top: 11; --base: 30; --ground: #fff; --print: #2b4f86; --art-top: url(/themes/gingham-top.svg); --art-base: url(/themes/gingham-base.svg); --art-side: url(/themes/gingham-side.svg); }
+.theme-gingham .line-1 { bottom: 15.6cqi; font: italic 700 var(--size)/var(--big) var(--serif), serif; --big: 9cqi; --fit: 150cqi; }
+.theme-gingham .line-2 { bottom: 10.6cqi; }
+
+.theme-curtain { --top: 23; --base: 24; --ground: #8c1222; --print: #f0cf8a; --art-top: url(/themes/curtain-top.svg); --art-side: url(/themes/curtain-side.svg); }
+.theme-curtain .split { outline-width: 0.7cqi; outline-color: #e0b155; }
+.theme-curtain .line-1 { bottom: 10.6cqi; font: italic 700 var(--size)/var(--big) var(--serif), serif; --big: 9cqi; --fit: 150cqi; }
+.theme-curtain .line-2 { bottom: 5cqi; }
+
+.theme-kilig { --top: 14; --base: 45; --ground: #f6b3cb; --print: #cf1130; }
+.theme-kilig :is(.line-1, .line-2) { top: 5.8cqi; --fit: 80cqi; }
+.theme-kilig .line-3 { bottom: 6.5cqi; font: italic 700 var(--size)/var(--big) var(--serif), serif; letter-spacing: -0.045em; --big: 38cqi; --fit: 400cqi; }

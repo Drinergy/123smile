@@ -1,4 +1,4 @@
-import type { Matrix } from "./design";
+import { develop, type Look } from "./design";
 import { drawCover } from "./useCamera";
 
 /** H.264 first, because photo apps on phones and Macs may refuse an MP4 with anything else inside. */
@@ -34,51 +34,33 @@ async function drawPerson(ctx: CanvasRenderingContext2D, half: Element, { x, y, 
   }
 }
 
-/** The four papers CSS draws with gradients. The rest are one flat color. Keep in step with app/themes.css. */
-function drawGround(ctx: CanvasRenderingContext2D, sheet: Element, rem: number) {
-  const { width: w, height: h } = ctx.canvas;
-  const fill = (color: string, ...box: [number, number, number, number]) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(...box);
-  };
-  if (sheet.matches(".theme-timezones")) {
-    fill("#8cc4e8", 0, 0, w / 2, h);
-    fill("#1b2342", w / 2, 0, w / 2, h);
-  } else if (sheet.matches(".theme-birthday")) {
-    fill("#f79ab4", 0, 0, w, h);
-    fill("#fff", 0, h - rem / 4, w, rem / 4);
-  } else if (sheet.matches(".theme-airmail")) {
-    fill("#f8f4ea", 0, 0, w, h);
-    ctx.save();
-    ctx.translate(w, h);
-    ctx.rotate((-135 * Math.PI) / 180);
-    for (let x = 0; x < w + h; x += 2.4 * rem) {
-      fill("#d42f3a", x, -w - h, 0.7 * rem, 2 * (w + h));
-      fill("#2456a6", x + 1.2 * rem, -w - h, 0.7 * rem, 2 * (w + h));
+/** The paper: a flat color, then its art. The last background is the lowest, as in CSS. */
+async function drawPaper(ctx: CanvasRenderingContext2D, sheet: Element) {
+  const { width, height } = ctx.canvas;
+  ctx.fillStyle = getComputedStyle(sheet).getPropertyValue("--ground");
+  ctx.fillRect(0, 0, width, height);
+  for (const [, url] of [...getComputedStyle(sheet).backgroundImage.matchAll(/url\("([^"]+)"\)/g)].reverse()) {
+    const art = new DOMParser().parseFromString(await (await fetch(url)).text(), "image/svg+xml").documentElement;
+    const [, , boxW, boxH] = art.getAttribute("viewBox")!.split(" ").map(Number);
+    const h = (width * boxH) / boxW;
+    // The side strip repeats a whole number of times, like `background-repeat: round`. Whole pixels, so no seams.
+    const times = url.includes("-side") ? Math.max(1, Math.round(height / h)) : 1;
+    const each = times > 1 ? height / times : h;
+    const image = await svgImage(art, width, Math.ceil(each));
+    for (let i = 0; i < times; i++) {
+      const y = url.includes("-base") ? height - h : Math.round(i * each);
+      ctx.drawImage(image, 0, y, width, times > 1 ? Math.round((i + 1) * each) - y : h);
     }
-    ctx.restore();
-    fill("#f8f4ea", rem / 2, rem / 2, w - rem, h - rem);
-  } else if (sheet.matches(".theme-picnic")) {
-    fill("#fffaf0", 0, 0, w, h);
-    for (let y = 0; y < h; y += 1.6 * rem) fill("rgb(203 48 48 / 0.45)", 0, y, w, 0.8 * rem);
-    for (let i = 0; i < 12; i++) fill("rgb(203 48 48 / 0.45)", (i * w) / 12, 0, w / 24, h);
-  } else {
-    fill(getComputedStyle(sheet).getPropertyValue("--ground"), 0, 0, w, h);
   }
 }
 
-/** The Front page theme: `grayscale(1) contrast(1.15)`. */
+/** The Front page frame: `grayscale(1) contrast(1.15)`. */
 const GRAY = [0.2445, 0.8225, 0.083, -0.075] as const;
-const NEWSPRINT: Matrix = [GRAY, GRAY, GRAY];
+const NEWSPRINT: Look = { matrix: [GRAY, GRAY, GRAY], curves: [[0, 1], [0, 1], [0, 1]] };
 
-/** Safari has no canvas filters, so do what the page's color matrix does by hand. */
-function recolor(ctx: CanvasRenderingContext2D, matrix: Matrix) {
+function recolor(ctx: CanvasRenderingContext2D, look: Look) {
   const picture = ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height);
-  const { data } = picture;
-  for (let i = 0; i < data.length; i += 4) {
-    const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
-    for (let c = 0; c < 3; c++) data[i + c] = matrix[c][0] * r + matrix[c][1] * g + matrix[c][2] * b + matrix[c][3] * 255;
-  }
+  develop(picture.data, look);
   ctx.putImageData(picture, 0, 0);
 }
 
@@ -109,45 +91,18 @@ async function drawPlaced(ctx: CanvasRenderingContext2D, sheet: Element, scale: 
   }
 }
 
-async function drawPrintedLine(ctx: CanvasRenderingContext2D, sheet: Element, scale: number) {
-  const foot = sheet.querySelector(".foot")!;
-  const span = foot.firstElementChild!;
-  const rule = parseFloat(getComputedStyle(foot).borderTopWidth) * scale;
-  const style = getComputedStyle(span);
-  const plate = boxWithin(span, sheet, scale);
-  if (rule) {
-    const { x, y, w, h } = boxWithin(foot, sheet, scale);
-    ctx.fillStyle = getComputedStyle(foot).borderTopColor;
-    ctx.fillRect(x, y, w, rule);
-    ctx.fillRect(x, y + h - rule, w, rule);
+async function drawPrintedLines(ctx: CanvasRenderingContext2D, sheet: Element, scale: number) {
+  for (const span of sheet.querySelectorAll(".print-line > span")) {
+    const style = getComputedStyle(span);
+    ctx.fillStyle = style.color;
+    ctx.font = `${style.fontStyle} ${style.fontWeight} ${parseFloat(style.fontSize) * scale}px ${style.fontFamily}`;
+    await document.fonts.load(ctx.font, span.textContent!);
+    ctx.letterSpacing = `${(parseFloat(style.letterSpacing) || 0) * scale}px`;
+    const { x, y, w, h } = boxWithin(span, sheet, scale);
+    const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = ctx.measureText("x");
+    ctx.fillText(style.textTransform === "uppercase" ? span.textContent!.toUpperCase() : span.textContent!, x, y + (h * up) / (up + down), w + 1);
   }
-  ctx.fillStyle = style.backgroundColor;
-  ctx.beginPath();
-  ctx.roundRect(plate.x, plate.y, plate.w, plate.h, parseFloat(style.borderRadius) * scale);
-  ctx.fill();
-
-  ctx.fillStyle = style.color;
-  ctx.font = `${style.fontWeight} ${parseFloat(style.fontSize) * scale}px ${style.fontFamily}`;
-  await document.fonts.load(ctx.font, span.textContent!);
-  ctx.letterSpacing = `${(parseFloat(style.letterSpacing) || 0) * scale}px`;
-  // Take each line where the browser broke it.
-  const text = span.firstChild as Text;
-  const lines: { words: string; box: Box }[] = [];
-  for (const { index, 0: word } of text.data.matchAll(/\S+/g)) {
-    const range = document.createRange();
-    range.setStart(text, index);
-    range.setEnd(text, index + word.length);
-    const box = boxWithin(range, sheet, scale);
-    const line = lines.at(-1);
-    if (line && Math.abs(line.box.y - box.y) < 1) {
-      line.words += ` ${word}`;
-      line.box.w = box.x + box.w - line.box.x;
-    } else lines.push({ words: word, box });
-  }
-  const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = ctx.measureText("x");
-  for (const { words, box } of lines) {
-    ctx.fillText(style.textTransform === "uppercase" ? words.toUpperCase() : words, box.x, box.y + (box.h * up) / (up + down), box.w + 1);
-  }
+  ctx.letterSpacing = "0px";
 }
 
 /** The outline of a photo on the sheet, `grow` pixels bigger all round. */
@@ -165,26 +120,18 @@ function blankCanvas(width: number, height: number) {
 }
 
 /** Everything the page's CSS does to the colors of a photo, first to last. */
-const tintsOf = (sheet: Element, look: Matrix | null) => [look, sheet.matches(".theme-frontpage") ? NEWSPRINT : null].filter((matrix) => matrix !== null);
+const tintsOf = (sheet: Element, look: Look | null) => [look, sheet.matches(".theme-frontpage") ? NEWSPRINT : null].filter((tint) => tint !== null);
 
 /** Paints a `Sheet` that is on the page, upright, without its decorations. Positions come from the page, so the two can't drift apart. */
-async function paintSheet(sheet: Element, look: Matrix | null, width: number) {
+async function paintSheet(sheet: Element, look: Look | null, width: number) {
   await document.fonts.ready;
   const size = sheet.getBoundingClientRect();
   const scale = width / size.width;
-  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) * scale;
   const canvas = blankCanvas(width, 2 * Math.round((size.height * scale) / 2)); // Video needs even sides.
   const ctx = canvas.getContext("2d")!;
 
   ctx.textRendering = "optimizeLegibility"; // Or handwriting gets other letter shapes than on the page.
-  drawGround(ctx, sheet, rem);
-  for (const [, url] of getComputedStyle(sheet).backgroundImage.matchAll(/url\("([^"]+)"\)/g)) {
-    const art = new DOMParser().parseFromString(await (await fetch(url)).text(), "image/svg+xml").documentElement;
-    const [, , boxW, boxH] = art.getAttribute("viewBox")!.split(" ").map(Number);
-    const h = (width * boxH) / boxW;
-    const lift = sheet.matches(".theme-airmail") ? 0.6 * rem : 0;
-    ctx.drawImage(await svgImage(art, width, h), 0, url.includes("-top") ? 0 : canvas.height - h - lift, width, h);
-  }
+  await drawPaper(ctx, sheet);
 
   const frames: { split: Element; box: Box; path: Path2D }[] = [];
   for (const split of sheet.querySelectorAll(".split")) {
@@ -206,19 +153,18 @@ async function paintSheet(sheet: Element, look: Matrix | null, width: number) {
     ctx.drawImage(photo.canvas, box.x, box.y);
     ctx.restore();
   }
-  await drawPrintedLine(ctx, sheet, scale);
-  ctx.letterSpacing = "0px";
+  await drawPrintedLines(ctx, sheet, scale);
   return { canvas, ctx, scale, frames };
 }
 
-export async function printSheet(sheet: Element, look: Matrix | null): Promise<Blob> {
+export async function printSheet(sheet: Element, look: Look | null): Promise<Blob> {
   const { canvas, ctx, scale } = await paintSheet(sheet, look, 1200);
   await drawPlaced(ctx, sheet, scale);
   return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("No picture"))), "image/png"));
 }
 
-/** `recolor` for moving pictures, on the graphics chip. By hand is too slow at 30 frames a second. */
-function tinter(width: number, height: number, tints: Matrix[]) {
+/** `recolor` for moving pictures, on the graphics chip. By hand is too slow at 30 frames a second. No curves: the video never takes a filter. */
+function tinter(width: number, height: number, tints: Look[]) {
   const canvas = blankCanvas(width, height);
   const gl = tints.length ? canvas.getContext("webgl") : null;
   if (!gl) {
@@ -246,7 +192,7 @@ function tinter(width: number, height: number, tints: Matrix[]) {
   const at = gl.getAttribLocation(program, "at");
   gl.enableVertexAttribArray(at);
   gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
-  gl.uniformMatrix4fv(gl.getUniformLocation(program, "tint"), false, tints.flatMap((tint) => [...tint.flat(), 0, 0, 0, 1]));
+  gl.uniformMatrix4fv(gl.getUniformLocation(program, "tint"), false, tints.flatMap(({ matrix }) => [...matrix.flat(), 0, 0, 0, 1]));
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
   for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
