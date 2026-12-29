@@ -17,10 +17,6 @@
 .theme-studio .line-1 { bottom: 6.6cqi; font-weight: 700; font-family: var(--display); --big: 5.4cqi; letter-spacing: -0.02em; }
 .theme-studio .line-2 { bottom: 7cqi; }
 
-.theme-dark { --top: 14; --base: 32; --ground: #131211; --print: #f3ede1; }
-.theme-dark .line-1, .theme-dark .line-2 { top: 5.8cqi; }
-.theme-dark .line-3 { bottom: 5cqi; font: 400 var(--size)/var(--big) var(--poster), sans-serif; text-transform: uppercase; --big: 21cqi; --fit: 168cqi; }
-
 .theme-film { --top: 13; --base: 13; --ground: #1a120d; --print: #f2a33c; --art-side: url(/themes/film-side.svg); }
 .theme-film .print-line { font: 500 var(--size)/var(--big) var(--mono), monospace; text-transform: uppercase; }
 .theme-film :is(.line-1, .line-2) { top: 5.2cqi; }
@@ -50,16 +46,6 @@
 .theme-boarding :is(.line-5, .line-6) { top: 27.6cqi; }
 .theme-boarding .line-7 { bottom: 17.6cqi; font: 700 var(--size)/var(--big) var(--display), sans-serif; --big: 5cqi; --fit: 138cqi; }
 
-.theme-receipt { --top: 35; --base: 52; --ground: #a9b8aa; --print: #2b2926; --art-top: url(/themes/receipt-top.svg); --art-base: url(/themes/receipt-base.svg); --art-side: url(/themes/receipt-side.svg); }
-.theme-receipt .print-line { font: 500 var(--size)/var(--big) var(--mono), monospace; --big: 3.1cqi; --fit: 134cqi; }
-.theme-receipt .line-1 { top: 10cqi; font-weight: 700; --big: 8cqi; }
-.theme-receipt .line-2 { top: 20.8cqi; }
-.theme-receipt .line-3 { top: 25.4cqi; }
-.theme-receipt :is(.line-4, .line-5) { bottom: 41.4cqi; }
-.theme-receipt :is(.line-6, .line-7) { bottom: 36.4cqi; }
-.theme-receipt :is(.line-8, .line-9) { bottom: 28.6cqi; font-weight: 700; --big: 4.6cqi; }
-.theme-receipt .line-10 { bottom: 8.4cqi; }
-
 .theme-passport { --top: 22; --base: 32; --ground: #f7ebe4; --print: #7c2038; --art-top: url(/themes/passport-top.svg); --art-base: url(/themes/passport-base.svg); --art-side: url(/themes/passport-side.svg); }
 .theme-passport .line-1 { top: 6.2cqi; font: 700 var(--size)/var(--big) var(--serif), serif; --big: 6.4cqi; }
 .theme-passport .line-2 { top: 14.4cqi; }
@@ -68,21 +54,6 @@
 .theme-passport .line-4 { bottom: 9.2cqi; }
 .theme-passport .line-5 { bottom: 4cqi; }
 
-.theme-route { --top: 31; --base: 26; --ground: #ffd21f; --print: #d3202a; --art-top: url(/themes/route-top.svg); --art-base: url(/themes/route-base.svg); --art-side: url(/themes/route-side.svg); }
-.theme-route .print-line { font: 400 var(--size)/var(--big) var(--poster), sans-serif; text-transform: uppercase; }
-.theme-route .line-1 { top: 8cqi; --big: 14cqi; --fit: 168cqi; }
-.theme-route .line-2 { top: 24cqi; color: #1a3f9c; --big: 4.4cqi; letter-spacing: 0.04em; }
-.theme-route .line-3 { bottom: 11.4cqi; color: #fff6d6; --big: 7.4cqi; }
-
 .theme-gingham { --top: 11; --base: 30; --ground: #fff; --print: #2b4f86; --art-top: url(/themes/gingham-top.svg); --art-base: url(/themes/gingham-base.svg); --art-side: url(/themes/gingham-side.svg); }
 .theme-gingham .line-1 { bottom: 15.6cqi; font: italic 700 var(--size)/var(--big) var(--serif), serif; --big: 9cqi; --fit: 150cqi; }
 .theme-gingham .line-2 { bottom: 10.6cqi; }
-
-.theme-curtain { --top: 23; --base: 24; --ground: #8c1222; --print: #f0cf8a; --art-top: url(/themes/curtain-top.svg); --art-side: url(/themes/curtain-side.svg); }
-.theme-curtain .split { outline-width: 0.7cqi; outline-color: #e0b155; }
-.theme-curtain .line-1 { bottom: 10.6cqi; font: italic 700 var(--size)/var(--big) var(--serif), serif; --big: 9cqi; --fit: 150cqi; }
-.theme-curtain .line-2 { bottom: 5cqi; }
-
-.theme-kilig { --top: 14; --base: 45; --ground: #f6b3cb; --print: #cf1130; }
-.theme-kilig :is(.line-1, .line-2) { top: 5.8cqi; --fit: 80cqi; }
-.theme-kilig .line-3 { bottom: 6.5cqi; font: italic 700 var(--size)/var(--big) var(--serif), serif; letter-spacing: -0.045em; --big: 38cqi; --fit: 400cqi; }

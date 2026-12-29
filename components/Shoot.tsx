@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { FIRST_THEME, framesOf, phaseAt, roundSeconds, slotSize, type Booth, type Phase, type Round } from "@/lib/booth";
+import { FIRST_THEME, framesOf, phaseAt, roundSeconds, slotSize, THEMES, type Booth, type Phase, type Round } from "@/lib/booth";
 import { captureKey, capturesOf, clipKey, saveCapture, spareKey, useCaptures, type Captures, lostToReload, rememberTaken } from "@/lib/captures";
-import { BARE, lookOf, type Design } from "@/lib/design";
+import { BARE, lookOf, LOOKS, type Design } from "@/lib/design";
 import { AT_ONCE, filmSheet, joinClips, printSheet, recordingType, saveFiles } from "@/lib/keepsakes";
 import { act, now } from "@/lib/room";
 import { takePhoto } from "@/lib/useCamera";
@@ -262,7 +262,10 @@ function useDesign(booth: Booth, round: Round) {
   const key = `frame:${booth.code}-${round.at}`;
   const [design, setDesign] = useState<Design>(() => {
     const kept = sessionStorage.getItem(key);
-    return kept ? JSON.parse(kept) : BARE;
+    if (!kept) return BARE;
+    const saved: Design = JSON.parse(kept);
+    // Frames and filters get retired while someone's tab is still open.
+    return { ...saved, theme: THEMES.some(({ id }) => id === saved.theme) ? saved.theme : BARE.theme, look: LOOKS.some(({ id }) => id === saved.look) ? saved.look : BARE.look };
   });
   useEffect(() => sessionStorage.setItem(key, JSON.stringify(design)), [key, design]);
   return [design, setDesign] as const;

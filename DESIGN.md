@@ -139,7 +139,7 @@ There are two worlds with a hard border between them. The app's own chrome stays
 - Flat cut-paper fields and people on cream.
 - Tight, heavy Space Grotesk capitals against quiet DM Sans.
 - White photo stock with a small tilt and a soft shadow.
-- Printed frames that are real things (a ticket, a newspaper, a receipt), with the people's own names and date on them.
+- Printed frames that are real things (a ticket, a newspaper, a passport), with the people's own names and date on them.
 
 ## Colors
 
@@ -280,16 +280,16 @@ The signature. `SplitFrame` is a 4:3 box with two equal columns and no gap. The 
 
 ### Printed sheet
 `Sheet` is the finished-print object: theme paper, a layout of split frames and one printed line. Everything on it scales with its own width through container units, so a small preview and a large one are the same print.
-- **Ground:** `--ground` is one flat color. `--art-top` and `--art-base` are 1200-unit-wide SVGs pinned to the top and bottom. `--art-side` is a strip that repeats down the sheet a whole number of times: sprocket holes, ticket bites, curtain folds.
+- **Ground:** `--ground` is one flat color. `--art-top` and `--art-base` are 1200-unit-wide SVGs pinned to the top and bottom. `--art-side` is a strip that repeats down the sheet a whole number of times: sprocket holes, ticket bites.
 - **Room for art:** `--top` and `--base` reserve that space as a percentage of sheet width.
-- **Frames:** 9cqi side padding and 4cqi gaps, the same on every frame, so stickers stay on the same faces when it changes. Curtain call adds a gold outline and Front page turns photos black and white.
+- **Frames:** 9cqi side padding and 4cqi gaps, the same on every frame, so stickers stay on the same faces when it changes. Front page turns photos black and white.
 - **Printed lines:** each frame lists its lines in `lib/booth.ts` from the names and date, never the booth code: anyone who saw the photo could walk in. They shrink to fit and sit on clear paper. Names over 36 letters become "Mara & 5 more".
 - **Type:** Anton (`--poster`), Bodoni Moda (`--serif`), IBM Plex Mono (`--mono`) and Pirata One (`--blackletter`) are for printed frames only, and load when a frame needs them.
 - **Layouts:** one, two, three or six frames. Six is two columns by three rows; the others are a single column.
 - **Plain:** the homepage strip uses photo white, 5cqi padding, 3.6cqi gaps and a handwritten note instead of a printed line.
 
-### The twelve frames
-Studio, After dark, Negative, Ticket, Front page, Boarding pass, Receipt, Passport, Jeepney, Gingham, Curtain call and Kilig. Each is a printed object people know, carried by its type and layout. None is a row of drawn motifs around the photos. All art is our own.
+### The seven frames
+Studio, Negative, Ticket, Front page, Boarding pass, Passport and Gingham. Each is a printed object people know, carried by its type and layout. None is a row of drawn motifs around the photos. All art is our own.
 
 ### Camera screen
 One row: the whole group live, in the exact places and crops of the print, a huge count, and the real themed sheet filling up as photos are taken. On portrait screens the group sits on top with the count and sheet below, all in one view.

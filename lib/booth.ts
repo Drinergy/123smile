@@ -9,7 +9,7 @@ export function together(names: string[], and = " & ") {
   return all.length <= 36 ? all : `${names[0]}${and}${names.length - 1} more`;
 }
 const day = ({ at }: Printed) => (at ? new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "Today");
-/** The day again, as the number on a ticket or receipt: 291226. */
+/** The day again, as the number on a ticket: 291226. */
 const number = ({ at }: Printed) => (at ? new Date(at).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "2-digit" }).replaceAll("/", "") : "123");
 const COUNT = ["One", "Two", "Three", "Four", "Five", "Six"];
 /** The two lines of letters at the bottom of a passport. */
@@ -20,17 +20,12 @@ type Theme = { id: string; label: string; lines: (print: Printed) => Line[] };
 /** `lines` are centered unless they say otherwise. Where each one goes, and the paper, are in app/themes.css. */
 export const THEMES = [
   { id: "studio", label: "Studio", lines: (p) => [{ left: "1 2 3 SMILE!" }, { right: day(p) }] },
-  { id: "dark", label: "After dark", lines: (p) => [{ left: day(p) }, { right: "1 2 3 SMILE!" }, together(p.names)] },
   { id: "film", label: "Negative", lines: (p) => [{ left: "Smile 400" }, { right: `No. ${number(p)}` }, { left: together(p.names) }, { right: day(p) }] },
   { id: "ticket", label: "Ticket", lines: (p) => [`Admit ${COUNT[p.names.length - 1]}`, day(p), "Front row", number(p), { left: together(p.names) }, { left: "Keep this half." }] },
   { id: "frontpage", label: "Front page", lines: (p) => ["The Daily Smile", { left: day(p) }, { right: `Edition ${number(p)}` }, `${together(p.names)} ${p.names.length > 1 ? "seen together" : "seen smiling"}`, "Witnesses say nobody blinked."] },
   { id: "boarding", label: "Boarding pass", lines: (p) => [{ left: "Boarding pass" }, { right: "1 2 3 SMILE!" }, { left: "Here" }, { right: "There" }, { left: day(p) }, { right: `Gate ${number(p)}` }, { left: together(p.names) }] },
-  { id: "receipt", label: "Receipt", lines: (p) => ["1 2 3 SMILE!", `No. ${number(p)}`, day(p), { left: together(p.names) }, { right: `x${p.names.length}` }, { left: "Blinks" }, { right: "x0" }, { left: "Total" }, { right: "All smiles" }, "No refunds on faces made."] },
   { id: "passport", label: "Passport", lines: (p) => [{ left: "Republic of Smiles" }, { left: `Issued ${day(p)}` }, { left: together(p.names) }, readable(`P ${p.names.join(" ")}`), readable(`${number(p)} 1 2 3 smile`)] },
-  { id: "route", label: "Jeepney", lines: (p) => [together(p.names, " – "), "Via 1 2 3 SMILE!", "Barya lang po sa umaga"] },
   { id: "gingham", label: "Gingham", lines: (p) => [together(p.names), day(p)] },
-  { id: "curtain", label: "Curtain call", lines: (p) => [together(p.names), day(p)] },
-  { id: "kilig", label: "Kilig", lines: (p) => [{ left: together(p.names) }, { right: day(p) }, "kilig"] },
 ] as const satisfies readonly Theme[];
 
 export const LAYOUTS = [

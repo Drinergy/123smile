@@ -190,8 +190,25 @@ describe("booth", { concurrency: 3 }, () => {
     await page.evaluate(() => document.fonts.ready);
     const cut = await page.$$eval(".tiny .sheet", (sheets) => sheets.flatMap((sheet) => [...sheet.querySelectorAll(".print-line")].filter((line) => line.firstElementChild!.getBoundingClientRect().width > line.getBoundingClientRect().width + 1).map((line) => `${sheet.className}: ${line.textContent}`)));
     assert.deepEqual(cut, [], "every printed line fits its paper");
-    assert.ok(await page.$('aria/Receipt[role="radio"]'), "a frame is read out by its name alone");
+    assert.ok(await page.$('aria/Ticket[role="radio"]'), "a frame is read out by its name alone");
     await press(page, "Done");
+    const retired = () => page.evaluate(() => {
+      const key = Object.keys(sessionStorage).find((name) => name.startsWith("frame:"))!;
+      return JSON.parse(sessionStorage.getItem(key)!);
+    });
+    await page.evaluate(() => {
+      const key = Object.keys(sessionStorage).find((name) => name.startsWith("frame:"))!;
+      sessionStorage.setItem(key, JSON.stringify({ theme: "receipt", look: "gone", items: [] }));
+      const real = Intl.ListFormat;
+      const swap = (to: unknown) => void Object.assign(Intl, { ListFormat: to });
+      swap(class { constructor() { throw new Error("made to fail"); } });
+      Object.assign(window, { heal: () => swap(real) });
+    });
+    await press(page, "Decorate your photos");
+    await shows(page, "The booth hiccuped.");
+    await page.evaluate(() => (window as unknown as { heal: () => void }).heal());
+    await press(page, "Step back in");
+    await until(retired, (kept) => kept.theme === "studio" && kept.look === "plain", "a frame that was retired becomes the first one");
     const drawn = () => page.evaluate(() => Object.keys(sessionStorage).filter((key) => key.startsWith("frame:")).length);
     assert.equal(await drawn(), 1);
     await press(page, "Leave");
