@@ -201,8 +201,8 @@ main:has(> .create) { display: grid; }
 .option:has(:checked) { box-shadow: inset 0 0 0 3px var(--red); background: var(--photo); }
 .option:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
 .option .tiny { width: 100%; aspect-ratio: 4 / 5; display: grid; grid-template: 100% / 100%; place-items: center; }
-/* The whole print, however tall: 61.5 is the photo's height as a share of the sheet's width. */
-.tiny .sheet { width: min(100%, 125% / (61.5 + var(--top) + var(--base)) * 100); box-shadow: 0 1px 3px rgb(31 31 31 / 0.25); }
+/* The whole print, however tall. */
+.tiny .sheet { width: min(100%, 125% / var(--height) * 100); box-shadow: 0 1px 3px rgb(31 31 31 / 0.25); }
 .option .mini { display: grid; gap: 4px; width: 100%; height: calc(6.75rem * var(--m, 1)); padding: 0.25rem 0; justify-content: center; align-content: center; }
 .mini b { display: block; width: calc(2.4rem * var(--m, 1)); height: calc(1.8rem * var(--m, 1)); background: var(--ink); border-radius: 1px; }
 .mini.layout-one, .mini.layout-two, .mini.layout-strip { grid-template-columns: auto; }
@@ -356,7 +356,7 @@ p .unheard { display: inline-block; margin-left: 0.4rem; vertical-align: -0.2em;
 .print-source { position: fixed; top: 0; left: -200vw; width: 400px; pointer-events: none; }
 
 /* Decorating */
-.look-filters { position: absolute; width: 0; height: 0; }
+.filtered { position: absolute; inset: 0; width: 100%; height: 100%; }
 .placed-layer, .grips { position: absolute; inset: 0; overflow: hidden; }
 .placed { position: absolute; translate: -50% -50%; padding: 0; border: 0; background: none; }
 .placed.text { font: 700 1rem/1.1 var(--hand), cursive; white-space: pre; -webkit-text-stroke: 0.16em; paint-order: stroke fill; stroke-linejoin: round; }
@@ -368,11 +368,11 @@ p .unheard { display: inline-block; margin-left: 0.4rem; vertical-align: -0.2em;
 .editor::before { content: ""; position: absolute; left: -6rem; bottom: -5rem; width: min(26rem, 26vw); height: 21rem; border-radius: 0 78% 0 0 / 0 84% 0 0; background: var(--red); }
 .bench > .ticks { position: absolute; left: 100%; top: -0.5rem; font-size: 3.5rem; margin-left: 0.35em; }
 .stage { position: relative; display: grid; overflow: auto; padding: 2rem; overscroll-behavior: contain; }
-/* How tall a print is for its width: the photos (--rows), plus the room the frame adds. Short frames stay as wide as an ordinary one. */
-.bench, .prints { --rows: 192.5; --least: 2.5; --tall: max(var(--least), (var(--rows) + var(--top) + var(--base)) / 100); }
-:is(.bench, .prints).layout-two { --rows: 127; --least: 1.82; }
-:is(.bench, .prints).layout-grid { --rows: 95.75; --least: 1.54; }
-:is(.bench, .prints).layout-one { --rows: 61.5; --least: 1.15; }
+/* How tall a print is for its width. Short frames stay as wide as an ordinary one. */
+.bench, .prints { --least: 2.5; --tall: max(var(--least), var(--height) / 100); }
+:is(.bench, .prints).layout-two { --least: 1.82; }
+:is(.bench, .prints).layout-grid { --least: 1.54; }
+:is(.bench, .prints).layout-one { --least: 1.15; }
 .bench { position: relative; container-type: inline-size; margin: auto; width: min(32rem, 100%, (100dvh - 11rem) / var(--tall)); }
 .editor .placed:not(.picked) { cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; }
 .editor .placed[data-moving] { cursor: grabbing; }

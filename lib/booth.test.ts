@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MAX_PEOPLE, newCode, parseCode, phaseAt, slotSize, THEMES, together } from "./booth.ts";
+import { MAX_PEOPLE, newCode, parseCode, phaseAt, placeOf, slotSize, THEMES, together } from "./booth.ts";
 
 test("reads a code from a link or typed text", () => {
   assert.equal(parseCode(" 7f3kqm "), "7F3KQM");
@@ -25,6 +25,11 @@ test("every group fills the whole photo", () => {
   for (let n = 1; n <= MAX_PEOPLE; n++) {
     const area = Array.from({ length: n }, (_, i) => slotSize(n, i)).reduce((sum, [w, h]) => sum + w * h, 0);
     assert.equal(area, 1200 * 900, `${n} people`);
+    const places = Array.from({ length: n }, (_, i) => placeOf(n, i));
+    for (const a of places) {
+      assert.ok(a.x >= 0 && a.y >= 0 && a.x + a.w <= 1200 && a.y + a.h <= 900, `${n} people stay inside`);
+      for (const b of places) assert.ok(a === b || a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, `${n} people don't overlap`);
+    }
   }
 });
 

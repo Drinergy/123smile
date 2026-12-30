@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
-import { THEMES, type Booth, type Printed, type ThemeId } from "@/lib/booth";
-import { edgeOf, fitWords, INKS, LOOKS, lookOf, settle, type Design, type Ink, type Item, type LookId } from "@/lib/design";
+import { paperOf, THEMES, type Booth, type Printed, type ThemeId } from "@/lib/booth";
+import { develop } from "@/lib/darkroom";
+import { carry, edgeOf, fitWords, INKS, LOOKS, settle, type Design, type Ink, type Item, type LookId } from "@/lib/design";
 import { GroupFrame, Icon, Sheet, Ticks } from "./art";
 import { Choice } from "./Choice";
 import { StickerArt, STICKERS } from "./stickers";
@@ -19,36 +20,40 @@ const placeStyle = (item: Item) =>
 
 const inside = (item: Item) => (item.kind === "text" ? item.words : <StickerArt art={item.art} />);
 
+/** What each canvas on the page shows, so it is only painted again when that changes. */
+const painted = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+
+/** One photo with its filter. The untouched photo shows until the filtered one is ready. */
+function FilteredFrame({ look, at, small, pose, people }: { look: LookId; at?: number; small?: boolean; pose: number; people: ReactNode[] }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  // After every render: what is in the photo may have changed, and an unchanged one is kept by `develop`.
+  useEffect(() => {
+    const el = canvas.current;
+    if (!el) return;
+    let late = false;
+    develop(el.parentElement!).then((made) => {
+      const width = Math.min(made.width, Math.ceil(el.offsetWidth * devicePixelRatio));
+      if (late || (painted.get(el) === made && el.width === width)) return; // Photos differ in size between frames.
+      painted.set(el, made);
+      el.width = width;
+      el.height = el.width * 0.75;
+      el.getContext("2d")!.drawImage(made, 0, 0, el.width, el.height);
+    }, (error) => console.warn(error));
+    return () => void (late = true);
+  });
+  if (look === "plain") return <GroupFrame pose={pose} people={people} />;
+  return <GroupFrame pose={pose} people={people} data-look={look} data-pose={pose} data-at={at} data-small={small || undefined}><canvas ref={canvas} className="filtered" width={0} height={0} /></GroupFrame>;
+}
+
 /** The person's own version of the print. The saved file is drawn from this. */
 export function DecoratedSheet({ design, layout, print, photos, children, above }: { design: Design; layout: Booth["layout"]; print: Printed; photos: (frame: number) => ReactNode[]; children?: ReactNode; above?: ReactNode }) {
   return (
-    <Sheet theme={design.theme} layout={layout} print={print} frame={(n) => <GroupFrame pose={n} people={photos(n)} look={design.look} />}>
+    <Sheet theme={design.theme} layout={layout} print={print} frame={(n) => <FilteredFrame look={design.look} at={print.at} pose={n} people={photos(n)} />}>
       <div className="placed-layer">
         {children ?? design.items.map((item) => <span key={item.id} className={`placed ${item.kind}`} style={placeStyle(item)}>{inside(item)}</span>)}
       </div>
       {above}
     </Sheet>
-  );
-}
-
-/** The filters the page uses. Render once. */
-export function LookFilters() {
-  return (
-    <svg className="look-filters" aria-hidden="true">
-      {LOOKS.map(({ id }) => {
-        const look = lookOf(id);
-        return look && (
-          <filter key={id} id={`look-${id}`} colorInterpolationFilters="sRGB">
-            <feColorMatrix values={[...look.matrix.map(([r, g, b, add]) => [r, g, b, 0, add].join(" ")), "0 0 0 1 0"].join(" ")} />
-            <feComponentTransfer>
-              <feFuncR type="table" tableValues={look.curves[0].join(" ")} />
-              <feFuncG type="table" tableValues={look.curves[1].join(" ")} />
-              <feFuncB type="table" tableValues={look.curves[2].join(" ")} />
-            </feComponentTransfer>
-          </filter>
-        );
-      })}
-    </svg>
   );
 }
 
@@ -63,8 +68,8 @@ const TABS = ["Frames", "Stickers", "Text", "Filters"] as const;
 type Tab = (typeof TABS)[number];
 const STEP = 2;
 
-/** What a short frame pushed up, for when a tall one is back. */
-export type Low = Map<number, { wanted: number; got: number }>;
+/** Where an item would be if the frame had room for it, for when one that does is back. */
+export type Low = WeakMap<Item, Item>;
 type EditorProps = { booth: Booth; print: Printed; photos: (frame: number) => ReactNode[]; design: Design; onChange: (design: Design) => void; onDone: () => void; mic: ReactNode; low: Low };
 
 export function Editor({ booth, print, photos, design, onChange, onDone, mic, low }: EditorProps) {
@@ -90,23 +95,19 @@ export function Editor({ booth, print, photos, design, onChange, onDone, mic, lo
   }, []);
 
   const sheet = () => stage.current!.querySelector(".sheet")!.getBoundingClientRect();
-  /** Where the photos start and how tall the sheet is, in the units items use. */
-  const paperSize = () => {
-    const { width, height } = sheet();
-    return { top: Number(getComputedStyle(stage.current!.querySelector(".sheet")!).getPropertyValue("--top")), height: (height / width) * 100 };
-  };
-  // Frames differ in height, so what was low on a tall one could be off the end of a short one.
-  useEffect(() => {
-    const size = paperSize();
+  const paper = paperOf(design.theme, booth.layout);
+  /** Changes the frame and keeps everything on the same faces. */
+  const wear = (theme: ThemeId) => {
+    const next = paperOf(theme, booth.layout);
     const items = design.items.map((item) => {
-      const was = low.get(item.id);
-      const wanted = was?.got === item.y ? was.wanted : item.y;
-      const next = settle({ ...item, y: wanted }, size);
-      low.set(item.id, { wanted, got: next.y });
-      return next;
+      const wanted = carry(low.get(item) ?? item, paper, next);
+      const got = settle(wanted.kind === "text" ? { ...wanted, size: fitWords(widthOf(wanted.words), wanted.size) } : wanted, next);
+      low.set(got, wanted);
+      return got;
     });
-    if (JSON.stringify(items) !== JSON.stringify(design.items)) onChange({ ...design, items });
-  }, [design.theme]);
+    remember();
+    onChange({ ...design, theme, items });
+  };
 
   // A repeated message is only read out if it differs.
   const say = (words: string) => setSaid((last) => (last === words ? `${words}\u00a0` : words));
@@ -125,8 +126,7 @@ export function Editor({ booth, print, photos, design, onChange, onDone, mic, lo
     if (next === "Frames" || next === "Filters") pick(); // Nothing in the way while you judge the whole print.
   };
   const edit = (id: number, patch: Partial<Item>) => {
-    const size = paperSize();
-    onChange({ ...design, items: design.items.map((item) => (item.id === id ? settle({ ...item, ...patch } as Item, size) : item)) });
+    onChange({ ...design, items: design.items.map((item) => (item.id === id ? settle({ ...item, ...patch } as Item, paper) : item)) });
   };
   const change = (id: number, patch: Partial<Item>, words: string) => {
     remember();
@@ -135,19 +135,18 @@ export function Editor({ booth, print, photos, design, onChange, onDone, mic, lo
   };
   const add = (made: { kind: "sticker"; art: string } | { kind: "text"; words: string; ink: Ink }) => {
     // Land on the photo nearest the middle of what is on screen, a little apart from the last one.
-    const paper = sheet();
-    const size = paperSize();
+    const onScreen = sheet();
     const view = stage.current!.getBoundingClientRect();
-    const middle = (Math.max(paper.top, view.top) + Math.min(paper.bottom, view.bottom)) / 2;
+    const middle = (Math.max(onScreen.top, view.top) + Math.min(onScreen.bottom, view.bottom)) / 2;
     const [photo] = [...stage.current!.querySelectorAll(".split")]
       .map((split) => split.getBoundingClientRect())
       .map((box) => ({ x: box.left + box.width / 2, y: box.top + box.height / 2 }))
       .sort((a, b) => Math.abs(a.y - middle) - Math.abs(b.y - middle));
     const id = Math.max(0, ...design.items.map((item) => item.id)) + 1;
     const nudge = ((id % 5) - 2) * 3;
-    const item = { ...made, id, x: (made.kind === "text" ? 50 : ((photo.x - paper.left) / paper.width) * 100) + nudge, y: ((photo.y - paper.top) / paper.width) * 100 - size.top + nudge, size: made.kind === "text" ? fitWords(widthOf(made.words), 12) : 26, turn: made.kind === "text" ? -4 : 0 } as Item;
+    const item = { ...made, id, x: (made.kind === "text" ? 50 : ((photo.x - onScreen.left) / onScreen.width) * 100) + nudge, y: ((photo.y - onScreen.top) / onScreen.width) * 100 - paper.top + nudge, size: made.kind === "text" ? fitWords(widthOf(made.words), 12) : 26, turn: made.kind === "text" ? -4 : 0 } as Item;
     remember();
-    onChange({ ...design, items: [...design.items, settle(item, size)] });
+    onChange({ ...design, items: [...design.items, settle(item, paper)] });
     setPicked(id);
     say(`${nameOf(item)} added`);
   };
@@ -198,9 +197,9 @@ export function Editor({ booth, print, photos, design, onChange, onDone, mic, lo
     hold(event, item, (x, y) => ({ x: item.x + ((x - clientX) / width) * 100, y: item.y + ((y - clientY) / width) * 100 }));
   };
   const holdHandle = (event: PointerEvent, item: Item) => {
-    const paper = sheet();
-    const x0 = paper.left + (item.x / 100) * paper.width;
-    const y0 = paper.top + ((paperSize().top + item.y) / 100) * paper.width;
+    const { left, top, width } = sheet();
+    const x0 = left + (item.x / 100) * width;
+    const y0 = top + ((paper.top + item.y) / 100) * width;
     const from = Math.hypot(event.clientX - x0, event.clientY - y0);
     const angle = Math.atan2(event.clientY - y0, event.clientX - x0);
     hold(event, item, (x, y) => ({
@@ -213,8 +212,8 @@ export function Editor({ booth, print, photos, design, onChange, onDone, mic, lo
     const on = event.target as Element;
     if (!selected || on.closest(".placed, .grip")) return;
     if (!on.closest(".sheet")) return pick();
-    const paper = sheet();
-    change(selected.id, { x: ((event.clientX - paper.left) / paper.width) * 100, y: ((event.clientY - paper.top) / paper.width) * 100 - paperSize().top }, `${nameOf(selected)} moved`);
+    const { left, top, width } = sheet();
+    change(selected.id, { x: ((event.clientX - left) / width) * 100, y: ((event.clientY - top) / width) * 100 - paper.top }, `${nameOf(selected)} moved`);
   };
   const tools = selected && [
     { icon: "minus", label: "Smaller", keys: ["-"], patch: { size: selected.size * 0.85 } },
@@ -256,7 +255,7 @@ export function Editor({ booth, print, photos, design, onChange, onDone, mic, lo
 
   const panels: Record<Tab, ReactNode> = {
     Frames: (
-      <Choice legend="Frame" name="theme" options={THEMES} value={design.theme} onChange={(theme) => (remember(), onChange({ ...design, theme }))} swatch={(id: ThemeId) => <i className="tiny" aria-hidden="true"><Sheet theme={id} layout="one" print={print} frame={() => <GroupFrame pose={0} people={photos(0)} />} /></i>} />
+      <Choice legend="Frame" name="theme" options={THEMES} value={design.theme} onChange={wear} swatch={(id: ThemeId) => <i className="tiny" aria-hidden="true"><Sheet theme={id} layout="one" print={print} frame={() => <GroupFrame pose={0} people={photos(0)} />} /></i>} />
     ),
     Stickers: (
       <div className="tray" onKeyDown={(event) => selected && press(event, selected)}>
@@ -319,9 +318,9 @@ export function Editor({ booth, print, photos, design, onChange, onDone, mic, lo
           options={LOOKS}
           value={design.look}
           onChange={(look: LookId) => (remember(), onChange({ ...design, look }))}
-          swatch={(id) => <i className="look"><GroupFrame pose={0} people={photos(0)} look={id} /></i>}
+          swatch={(id) => <i className="look" aria-hidden="true"><FilteredFrame small look={id} at={print.at} pose={0} people={photos(0)} /></i>}
         />
-        {design.theme === "frontpage" && <p>Front page always prints in black and white, so filters only change its contrast.</p>}
+        {design.theme === "frontpage" && <p>Front page always prints in black and white, so filters lose their color on it.</p>}
       </>
     ),
   };
@@ -338,7 +337,7 @@ export function Editor({ booth, print, photos, design, onChange, onDone, mic, lo
   return (
     <dialog ref={dialog} className="editor" aria-labelledby="editor-title" onClose={onDone} onKeyDown={pressUndo}>
       <div className="stage" ref={stage} onClick={tapPaper}>
-        <div className={`bench layout-${booth.layout} theme-${design.theme}`}>
+        <div className={`bench layout-${booth.layout}`} style={{ "--height": paper.height } as CSSProperties}>
           <DecoratedSheet design={design} layout={booth.layout} print={print} photos={photos} above={grips}>
             {design.items.map((item) => (
               <button

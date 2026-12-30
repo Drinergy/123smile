@@ -1,11 +1,11 @@
-/* Printed sheets. --top and --base are the room above and below the photos, as a share of the sheet's width.
-   The sides and gaps are the same on every frame, so changing it leaves stickers on the same faces.
-   Art comes in three pieces: top, base, and a side strip that repeats down the sheet. lib/keepsakes.ts redraws all of it. */
-.sheet { --top: 5; --base: 14; --ground: #fdfcf9; }
-.sheet .frames { padding: calc(var(--top) * 1cqi) 9cqi calc(var(--base) * 1cqi); gap: 4cqi; }
-.sheet .split { outline: 0 solid #fff; }
+/* Printed sheets. Where the photos lie is in lib/booth.ts (`cut`), and arrives here as --top, --base, --side, --gap and --mount.
+   Art comes in three pieces: top, base, and a side strip that repeats down the sheet. --photo-art is the card under each photo. lib/keepsakes.ts redraws all of it. */
+.sheet { --ground: #fdfcf9; }
+.sheet .frames { padding: calc(var(--top) * 1cqi) calc(var(--side) * 1cqi) calc(var(--base) * 1cqi); gap: calc(var(--gap) * 1cqi); }
 .sheet.theme-plain .frames { padding: 5cqi 5cqi 0; gap: 3.6cqi; }
-.sheet:not(.theme-plain) { background: var(--art-top, none) top / 100% auto no-repeat, var(--art-base, none) bottom / 100% auto no-repeat, var(--art-side, none) top / 100% auto no-repeat round, var(--ground); }
+.sheet:not(.theme-plain) { background: var(--art-top, none) top / 100% auto no-repeat, var(--art-base, none) center bottom -1px / 100% auto no-repeat, var(--art-side, none) top / 100% auto no-repeat round, var(--ground); }
+.mount { padding: var(--mount); background: var(--photo-art, none) center / 100% 100% no-repeat; }
+.sheet .split { border-radius: var(--round, 0); }
 
 /* A printed line shrinks until its --n letters fit, and stays in the middle of its row. --fit is the room it has, divided by how wide a letter is. */
 .print-line { position: absolute; inset-inline: 9cqi; margin: 0; max-width: none; white-space: nowrap; color: var(--print); font: 500 var(--size)/var(--big) var(--body), sans-serif; --size: min(var(--big), calc(var(--fit) / var(--n))); --big: 3cqi; --fit: 150cqi; }
@@ -13,17 +13,39 @@
 .print-line.right { text-align: right; }
 .print-line.center { text-align: center; }
 
-.theme-studio { --top: 9; --base: 17; --print: #1f1f1f; }
+.theme-studio { --print: #1f1f1f; }
 .theme-studio .line-1 { bottom: 6.6cqi; font-weight: 700; font-family: var(--display); --big: 5.4cqi; letter-spacing: -0.02em; }
 .theme-studio .line-2 { bottom: 7cqi; }
 
-.theme-film { --top: 13; --base: 13; --ground: #1a120d; --print: #f2a33c; --art-side: url(/themes/film-side.svg); }
+.theme-cat { --ground: #ffb9c6; --round: 4.3cqi; --art-top: url(/themes/cat-top.svg); --art-base: url(/themes/cat-base.svg); --art-side: url(/themes/cat-side.svg); }
+
+.theme-smiley { --ground: #ffd335; --round: 5.6cqi; --art-top: url(/themes/smiley-top.svg); --art-base: url(/themes/smiley-base.svg); }
+
+.theme-ribbon { --ground: #fdf3f1; --print: #d6293e; --round: 0.6cqi; --art-top: url(/themes/ribbon-top.svg); --art-base: url(/themes/ribbon-base.svg); --art-side: url(/themes/ribbon-side.svg); }
+.theme-ribbon .print-line { font: italic 600 var(--size)/var(--big) var(--serif), serif; }
+.theme-ribbon .line-1 { bottom: 14cqi; --big: 11cqi; --fit: 158cqi; }
+.theme-ribbon .line-2 { bottom: 8.6cqi; --big: 4cqi; }
+
+.theme-daisies { --ground: #8cc8f2; --round: 2cqi; --photo-art: url(/themes/daisies-photo.svg); --art-top: url(/themes/daisies-top.svg); --art-base: url(/themes/daisies-base.svg); --art-side: url(/themes/daisies-side.svg); }
+
+/* One tall side piece here, cut off by the sheet: a flower must not stretch. */
+.sheet.theme-daisies { background-repeat: no-repeat; }
+
+.theme-stamps { --ground: #2f7a63; --print: #fffdf6; --art-base: url(/themes/stamps-base.svg); }
+.theme-stamps .mount { --photo-art: url(/themes/stamps-photo-1.svg); }
+.theme-stamps .mount:nth-child(3n + 2) { --photo-art: url(/themes/stamps-photo-2.svg); }
+.theme-stamps .mount:nth-child(3n) { --photo-art: url(/themes/stamps-photo-3.svg); }
+.theme-stamps .print-line { left: 15cqi; right: 69cqi; font: 700 var(--size)/var(--big) var(--display), sans-serif; --fit: 24cqi; }
+.theme-stamps .line-1 { bottom: 18.4cqi; --big: 6cqi; }
+.theme-stamps .line-2 { bottom: 15cqi; --big: 3.4cqi; }
+
+.theme-film { --ground: #1a120d; --print: #f2a33c; --art-side: url(/themes/film-side.svg); }
 .theme-film .print-line { font: 500 var(--size)/var(--big) var(--mono), monospace; text-transform: uppercase; }
 .theme-film :is(.line-1, .line-2) { top: 5.2cqi; }
 .theme-film :is(.line-3, .line-4) { bottom: 5.2cqi; }
 .theme-film .line-3 { --fit: 90cqi; }
 
-.theme-ticket { --top: 35; --base: 26; --ground: #6b1220; --print: #6b1220; --art-top: url(/themes/ticket-top.svg); --art-base: url(/themes/ticket-base.svg); --art-side: url(/themes/ticket-side.svg); }
+.theme-ticket { --ground: #6b1220; --print: #6b1220; --art-top: url(/themes/ticket-top.svg); --art-base: url(/themes/ticket-base.svg); --art-side: url(/themes/ticket-side.svg); }
 .theme-ticket .print-line { font: 400 var(--size)/var(--big) var(--poster), sans-serif; text-transform: uppercase; }
 .theme-ticket .line-1 { top: 7.2cqi; --big: 12cqi; letter-spacing: 0.02em; }
 .theme-ticket :is(.line-2, .line-3, .line-4) { top: 23.4cqi; --big: 5cqi; --fit: 48cqi; }
@@ -33,20 +55,20 @@
 .theme-ticket .line-5 { bottom: 12.6cqi; right: 38cqi; --big: 6cqi; --fit: 104cqi; }
 .theme-ticket .line-6 { bottom: 9.4cqi; right: 38cqi; --big: 2.3cqi; font: 500 var(--size)/var(--big) var(--body), sans-serif; text-transform: none; }
 
-.theme-frontpage { --top: 32; --base: 30; --ground: #ebe6da; --print: #1c1a18; --art-top: url(/themes/frontpage-top.svg); --art-base: url(/themes/frontpage-base.svg); }
+.theme-frontpage { --ground: #ebe6da; --print: #1c1a18; --art-top: url(/themes/frontpage-top.svg); --art-base: url(/themes/frontpage-base.svg); }
 .theme-frontpage .split { filter: grayscale(1) contrast(1.15); }
 .theme-frontpage .line-1 { top: 5cqi; font: 400 var(--size)/var(--big) var(--blackletter), serif; --big: 15.4cqi; }
 .theme-frontpage :is(.line-2, .line-3) { top: 23.8cqi; --big: 2.7cqi; }
 .theme-frontpage .line-4 { bottom: 13.4cqi; font: 700 var(--size)/var(--big) var(--serif), serif; letter-spacing: -0.02em; --big: 9cqi; --fit: 152cqi; }
 .theme-frontpage .line-5 { bottom: 6.8cqi; font: italic 500 var(--size)/var(--big) var(--serif), serif; --big: 3.6cqi; --fit: 170cqi; }
 
-.theme-boarding { --top: 34; --base: 32; --ground: #f8f7f2; --print: #1d3fbb; --art-top: url(/themes/boarding-top.svg); --art-base: url(/themes/boarding-base.svg); }
+.theme-boarding { --ground: #f8f7f2; --print: #1d3fbb; --art-top: url(/themes/boarding-top.svg); --art-base: url(/themes/boarding-base.svg); }
 .theme-boarding :is(.line-1, .line-2) { top: 3.6cqi; color: #f8f7f2; font-weight: 700; font-family: var(--display); --big: 4cqi; }
 .theme-boarding :is(.line-3, .line-4) { top: 15.4cqi; font: 700 var(--size)/var(--big) var(--display), sans-serif; letter-spacing: -0.03em; --big: 10cqi; }
 .theme-boarding :is(.line-5, .line-6) { top: 27.6cqi; }
 .theme-boarding .line-7 { bottom: 17.6cqi; font: 700 var(--size)/var(--big) var(--display), sans-serif; --big: 5cqi; --fit: 138cqi; }
 
-.theme-passport { --top: 22; --base: 32; --ground: #f7ebe4; --print: #7c2038; --art-top: url(/themes/passport-top.svg); --art-base: url(/themes/passport-base.svg); --art-side: url(/themes/passport-side.svg); }
+.theme-passport { --ground: #f7ebe4; --print: #7c2038; --art-top: url(/themes/passport-top.svg); --art-base: url(/themes/passport-base.svg); --art-side: url(/themes/passport-side.svg); }
 .theme-passport .line-1 { top: 6.2cqi; font: 700 var(--size)/var(--big) var(--serif), serif; --big: 6.4cqi; }
 .theme-passport .line-2 { top: 14.4cqi; }
 .theme-passport .line-3 { bottom: 21.4cqi; font: 700 var(--size)/var(--big) var(--serif), serif; --big: 5.6cqi; --fit: 145cqi; }
@@ -54,6 +76,6 @@
 .theme-passport .line-4 { bottom: 9.2cqi; }
 .theme-passport .line-5 { bottom: 4cqi; }
 
-.theme-gingham { --top: 11; --base: 30; --ground: #fff; --print: #2b4f86; --art-top: url(/themes/gingham-top.svg); --art-base: url(/themes/gingham-base.svg); --art-side: url(/themes/gingham-side.svg); }
+.theme-gingham { --ground: #fff; --print: #2b4f86; --art-top: url(/themes/gingham-top.svg); --art-base: url(/themes/gingham-base.svg); --art-side: url(/themes/gingham-side.svg); }
 .theme-gingham .line-1 { bottom: 15.6cqi; font: italic 700 var(--size)/var(--big) var(--serif), serif; --big: 9cqi; --fit: 150cqi; }
 .theme-gingham .line-2 { bottom: 10.6cqi; }

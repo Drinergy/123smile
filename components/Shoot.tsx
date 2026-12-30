@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { FIRST_THEME, framesOf, phaseAt, roundSeconds, slotSize, THEMES, type Booth, type Phase, type Round } from "@/lib/booth";
+import { FIRST_THEME, framesOf, paperOf, phaseAt, roundSeconds, slotSize, THEMES, type Booth, type Phase, type Round } from "@/lib/booth";
 import { captureKey, capturesOf, clipKey, saveCapture, spareKey, useCaptures, type Captures, lostToReload, rememberTaken } from "@/lib/captures";
-import { BARE, lookOf, LOOKS, type Design } from "@/lib/design";
+import { openDarkroom } from "@/lib/darkroom";
+import { BARE, LOOKS, type Design } from "@/lib/design";
 import { AT_ONCE, filmSheet, joinClips, printSheet, recordingType, saveFiles } from "@/lib/keepsakes";
 import { act, now } from "@/lib/room";
 import { takePhoto } from "@/lib/useCamera";
 import { GroupFrame, Icon, Scraps, Sheet, Shutter, Ticks } from "./art";
-import { DecoratedSheet, Editor, LookFilters, type Low } from "./Editor";
+import { DecoratedSheet, Editor, type Low } from "./Editor";
 import { Video } from "./Video";
 import { CameraProblem, MicButton, TurnOn, type Camera, type VideoRef } from "./Viewfinder";
 
@@ -180,11 +181,12 @@ function Reveal({ booth, round, me, captures, photos, heading, mic }: RevealProp
   const isHost = booth.hostId === me;
   const [design, setDesign] = useDesign(booth, round);
   const [editing, setEditing] = useState(false);
-  const low = useRef<Low>(new Map());
+  const low = useRef<Low>(new WeakMap());
   const asking = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     act(booth.code, editing ? "decorating" : "decorated"); // The second also after a crash with the editor open.
   }, [editing, booth.code]);
+  useEffect(() => void openDarkroom(), []);
   // The file is redrawn once they finish, not on every nudge.
   const [printed, setPrinted] = useState(design);
   const latecomers = booth.people.filter((p) => !round.cast.some((c) => c.id === p.id));
@@ -219,7 +221,6 @@ function Reveal({ booth, round, me, captures, photos, heading, mic }: RevealProp
           </>
         )}
       </Keepsakes>
-      <LookFilters />
       {isHost && (
         <dialog ref={asking} className="ask" aria-labelledby="ask-title" aria-describedby="ask-why">
           <h2 id="ask-title">Take another set?</h2>
@@ -340,7 +341,7 @@ function Keepsakes({ booth, round, me, captures, photos, design, onDecorate, pri
   const count = sizes.filter(Boolean).length;
   const stills = [...captures].filter(([, data]) => typeof data === "string").map(([key, data]) => `${key}:${(data as string).length}`);
   const sheet = () => source.current!.querySelector<HTMLElement>(".sheet")!;
-  const print = useMade(`print ${stills} ${JSON.stringify(design)} ${printTries}`, () => printSheet(sheet(), lookOf(design.look)));
+  const print = useMade(`print ${stills} ${JSON.stringify(design)} ${printTries}`, () => printSheet(sheet()));
   // Joining takes the longest and doesn't depend on the frame, so it only happens once.
   const mustJoin = !expecting && count > AT_ONCE;
   const joined = useMade(mustJoin ? `${sizes} ${stills} ${filmTries}` : "", (signal) => joinClips(sheet(), clips, signal), visible);
@@ -386,7 +387,7 @@ function Keepsakes({ booth, round, me, captures, photos, design, onDecorate, pri
 
   return (
     <>
-      <div className={`prints layout-${booth.layout} theme-${design.theme}`}>
+      <div className={`prints layout-${booth.layout}`} style={{ "--height": paperOf(design.theme, booth.layout).height } as CSSProperties}>
         <Scraps />
         <div className="reveal-sheet">{shown}</div>
         {!noVideo && (

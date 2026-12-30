@@ -280,15 +280,16 @@ The signature. `SplitFrame` is a 4:3 box with two equal columns and no gap. The 
 
 ### Printed sheet
 `Sheet` is the finished-print object: theme paper, a layout of split frames and one printed line. Everything on it scales with its own width through container units, so a small preview and a large one are the same print.
-- **Ground:** `--ground` is one flat color. `--art-top` and `--art-base` are 1200-unit-wide SVGs pinned to the top and bottom. `--art-side` is a strip that repeats down the sheet a whole number of times: sprocket holes, ticket bites.
-- **Room for art:** `--top` and `--base` reserve that space as a percentage of sheet width.
-- **Frames:** 9cqi side padding and 4cqi gaps, the same on every frame, so stickers stay on the same faces when it changes. Front page turns photos black and white.
+- **Ground:** `--ground` is one flat color. `--art-top` and `--art-base` are SVGs pinned to the top and bottom. `--art-side` is a strip that repeats down the sheet a whole number of times: sprocket holes, ticket bites. Plain stripes are one tall piece instead, since repeats leave seams.
+- **Cut:** where the photos lie is `cut` in `lib/booth.ts`: room above, below, beside and between them, and a card around each (`--photo-art`: a white border, a stamp). `paperOf` works out every position, and `carry` moves stickers to the same spot on the same photo when the frame changes. Front page turns photos black and white.
 - **Printed lines:** each frame lists its lines in `lib/booth.ts` from the names and date, never the booth code: anyone who saw the photo could walk in. They shrink to fit and sit on clear paper. Names over 36 letters become "Mara & 5 more".
 - **Type:** Anton (`--poster`), Bodoni Moda (`--serif`), IBM Plex Mono (`--mono`) and Pirata One (`--blackletter`) are for printed frames only, and load when a frame needs them.
 - **Layouts:** one, two, three or six frames. Six is two columns by three rows; the others are a single column.
 - **Plain:** the homepage strip uses photo white, 5cqi padding, 3.6cqi gaps and a handwritten note instead of a printed line.
 
-### The seven frames
+### The twelve frames
+Long cat, Smiley, Ribbon, Daisies and Stamps are simple, flat and bold: one idea each, made of the whole sheet, with the photos in a different place and size. The user picked them from drawn samples.
+
 Studio, Negative, Ticket, Front page, Boarding pass, Passport and Gingham. Each is a printed object people know, carried by its type and layout. None is a row of drawn motifs around the photos. All art is our own.
 
 ### Camera screen
@@ -317,10 +318,10 @@ A full-screen `<dialog>` opened from the reveal by the "Decorate your photos" bu
 - Decorations go on the photos only, and the video takes just the frame. The screens don't explain this.
 - **Stickers:** twelve flat die-cut shapes in `components/stickers.tsx`, each a silhouette with an 11-unit white edge and a few details on top. Same rules as cut-paper people: no shading, no fonts inside the drawing.
 - **Lettering:** Caveat with a contrasting edge, in white, black, red, yellow or blue. Long text shrinks to stay on the print.
-- **Filters:** a color mix, then a curve for each of red, green and blue, like film, in `lib/design.ts`. Used by both the page and the saved file. Whites stay near white and skin stays skin. They change people only, never the paper.
+- **Filters:** seven old ways to make a picture, in `lib/looks.ts`. They remake the photo itself (detail, light, color, ink), never lay a tint over it, and faces stay easy to recognize. Each works on a whole photo, not on each person, 960px wide and off the page in a worker. The page and the saved file use the same result. They never touch the paper or the video.
 - **Selection:** a dashed charcoal outline, a red round handle for size and turn, and five round tool buttons below. Dragging always has another way: tap the print, arrow keys, + and -, [ and ], or the buttons, whose tooltips name the keys. Undo also answers to Ctrl+Z and ⌘Z.
 - Tiny prints in the Frames tab show the whole frame, scaled to fit a 4:5 box.
-- Positions are hundredths of the sheet's width, with y counted from the top of the first photo, so a design looks the same at any size and stays on the same faces when the frame changes.
+- Positions are hundredths of the sheet's width, with y counted from below the room at the top, so a design looks the same at any size.
 - Tapping beside the print, or opening Frames or Filters, lets go of the selected item.
 - **Scraps:** as the print finishes coming out, nine paper offcuts fly out from behind it once and drop off the table: cut-paper leaves and small round bits, behind all words and buttons. The heading's ticks draw themselves at the same moment. This is the only place either happens. No stars or generic confetti.
 - Wide screens get the reveal's red corner and one set of ticks. Phones and tablets get neither.

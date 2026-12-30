@@ -191,6 +191,31 @@ describe("booth", { concurrency: 3 }, () => {
     const cut = await page.$$eval(".tiny .sheet", (sheets) => sheets.flatMap((sheet) => [...sheet.querySelectorAll(".print-line")].filter((line) => line.firstElementChild!.getBoundingClientRect().width > line.getBoundingClientRect().width + 1).map((line) => `${sheet.className}: ${line.textContent}`)));
     assert.deepEqual(cut, [], "every printed line fits its paper");
     assert.ok(await page.$('aria/Ticket[role="radio"]'), "a frame is read out by its name alone");
+    await press(page, "Filters");
+    await page.waitForFunction(() => {
+      const samples = [...document.querySelectorAll<HTMLCanvasElement>(".look .filtered")];
+      return samples.length === 7 && samples.every((sample) => sample.width > 0);
+    }, { timeout: 20_000 });
+    // Back to a filter after going without one, which once showed the untouched photo.
+    for (const look of ["Coin booth", "As it was", "Coin booth"]) {
+      await (await page.$(`aria/${look}[role="radio"]`))!.evaluate((radio) => (radio as HTMLInputElement).click());
+      await page.waitForFunction((bare) => { const photo = document.querySelector<HTMLCanvasElement>(".bench .filtered"); return bare ? !photo : photo?.width; }, { timeout: 20_000 }, look === "As it was");
+    }
+    const color = await page.$eval(".bench .filtered", (el) => {
+      const { width, height } = el as HTMLCanvasElement;
+      const { data } = (el as HTMLCanvasElement).getContext("2d")!.getImageData(0, 0, width, height);
+      let most = 0;
+      for (let i = 0; i < data.length; i += 4) most = Math.max(most, Math.abs(data[i] - data[i + 2]));
+      return most;
+    });
+    assert.ok(color < 40, `the coin booth prints without color: ${color}`);
+    for (const frame of ["Long cat", "Studio"]) {
+      await press(page, "Frames");
+      await (await page.$(`aria/${frame}[role="radio"]`))!.evaluate((radio) => (radio as HTMLInputElement).click());
+      await page.waitForFunction(() => { const photo = document.querySelector<HTMLCanvasElement>(".bench .filtered")!; return photo.width === Math.min(960, Math.ceil(photo.offsetWidth * devicePixelRatio)); }, { timeout: 5_000 });
+    }
+    await press(page, "Filters");
+    await (await page.$('aria/As it was[role="radio"]'))!.evaluate((radio) => (radio as HTMLInputElement).click());
     await press(page, "Done");
     const retired = () => page.evaluate(() => {
       const key = Object.keys(sessionStorage).find((name) => name.startsWith("frame:"))!;

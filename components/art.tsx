@@ -1,7 +1,6 @@
-import { Fragment, type CSSProperties, type ReactNode } from "react";
+import { type CSSProperties, type ReactNode } from "react";
 import type { LayoutId, Printed, ThemeId } from "@/lib/booth";
-import { framesOf, THEMES } from "@/lib/booth";
-import type { LookId } from "@/lib/design";
+import { framesOf, paperOf, THEMES } from "@/lib/booth";
 
 type Mood = "smile" | "kiss" | "wink" | "laugh";
 const INK = "#1f1f1f";
@@ -101,12 +100,11 @@ const POSES = [
 ] as const;
 
 /** One photo, up to six places. Anyone without a picture is a cut-paper person. `over` lies on top of each place. */
-export function GroupFrame({ pose, people, over, look = "plain", children }: { pose: number; people: ReactNode[]; over?: ReactNode[]; look?: LookId; children?: ReactNode }) {
-  const filter = look === "plain" ? undefined : `url(#look-${look})`; // Drawn by LookFilters.
+export function GroupFrame({ pose, people, over, children, ...data }: { pose: number; people: ReactNode[]; over?: ReactNode[]; children?: ReactNode; [data: `data-${string}`]: string | number | boolean | undefined }) {
   const p = POSES[pose % POSES.length];
   return (
-    <div className={`split of-${people.length}`}>
-      {people.map((picture, i) => <div key={i} className="half" style={{ filter }}>{picture || <Paper look={i} {...(i % 2 ? p.friend : p.you)} />}{over?.[i]}</div>)}
+    <div className={`split of-${people.length}`} {...data}>
+      {people.map((picture, i) => <div key={i} className="half">{picture || <Paper look={i} {...(i % 2 ? p.friend : p.you)} />}{over?.[i]}</div>)}
       {children}
     </div>
   );
@@ -124,9 +122,11 @@ const lettersIn = (words: string) => [...words].reduce((n, letter) => n + (lette
 
 /** The printed sheet: theme paper with a layout of frames. `frame` draws each photo. */
 export function Sheet({ theme, layout, print = NOBODY, frame, children }: { theme: ThemeId; layout: LayoutId; print?: Printed; frame?: (n: number) => ReactNode; children?: ReactNode }) {
+  const { top, base, side, gap, mount, height } = paperOf(theme, layout);
+  const cut = { "--top": top, "--base": base, "--side": side, "--gap": gap, "--mount": mount.map((n) => `${n}%`).join(" "), "--height": height } as CSSProperties;
   return (
-    <div className={`sheet theme-${theme} layout-${layout}`}>
-      <div className="frames">{Array.from({ length: framesOf(layout) }, (_, i) => <Fragment key={i}>{frame ? frame(i) : <SplitFrame pose={i} />}</Fragment>)}</div>
+    <div className={`sheet theme-${theme} layout-${layout}`} style={cut}>
+      <div className="frames">{Array.from({ length: framesOf(layout) }, (_, i) => <div key={i} className="mount">{frame ? frame(i) : <SplitFrame pose={i} />}</div>)}</div>
       {THEMES.find((t) => t.id === theme)!.lines(print).map((line, i) => {
         const [side, words] = typeof line === "string" ? ["center", line] : Object.entries(line)[0];
         return <p key={i} className={`print-line line-${i + 1} ${side}`} style={{ "--n": lettersIn(words) } as CSSProperties}><span>{words}</span></p>;

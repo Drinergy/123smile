@@ -31,7 +31,7 @@ Fix your hair, make a plan, then anyone taps to start. 1, 2, 3, smile! Camera sh
 
 ### 3. Look at you all
 
-The strip is the same for everyone, but the decorating is yours. Pick from seven frames, from a cinema ticket and a boarding pass to a front page, with your names and the date printed on them, then add stickers, filters and whatever you want to write on it. Your sister can't veto your stickers. She has her own copy.
+The strip is the same for everyone, but the decorating is yours. Pick from twelve frames, from a very long cat and a sheet of postage stamps to a cinema ticket and a front page. Then add stickers, whatever you want to write on it, and a filter that remakes the photo: an old coin booth, a home video, a 2003 digicam, a 1974 album. Your sister can't veto your stickers. She has her own copy.
 
 ![The finished strip beside the words "Look at you all"](docs/screenshots/reveal.webp)
 

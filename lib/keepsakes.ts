@@ -1,46 +1,20 @@
-import { develop, type Look } from "./design";
+import { blankCanvas, boxWithin, develop, drawPerson, svgImage, type Box } from "./darkroom";
 import { drawCover } from "./useCamera";
 
 /** H.264 first, because photo apps on phones and Macs may refuse an MP4 with anything else inside. */
 export const recordingType = () => ["video/mp4;codecs=avc1.640028", "video/mp4", "video/webm"].find((type) => MediaRecorder.isTypeSupported(type));
 
-type Box = { x: number; y: number; w: number; h: number };
-
-function boxWithin(el: Element | Range, root: Element, scale: number): Box {
-  const a = el.getBoundingClientRect();
-  const b = root.getBoundingClientRect();
-  return { x: (a.left - b.left) * scale, y: (a.top - b.top) * scale, w: a.width * scale, h: a.height * scale };
-}
-
-/** Firefox draws nothing for an SVG without a size, and ours only have a viewBox. */
-async function svgImage(original: Element, w: number, h: number) {
-  const svg = original.cloneNode(true) as Element;
-  svg.setAttribute("width", `${w}`);
-  svg.setAttribute("height", `${h}`);
-  const image = new Image();
-  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`;
-  await image.decode();
-  return image;
-}
-
-/** What fills one person's place: their photo, or their cut-paper stand-in. */
-async function drawPerson(ctx: CanvasRenderingContext2D, half: Element, { x, y, w, h }: Box) {
-  const picture = half.firstElementChild!;
-  if (picture instanceof HTMLImageElement) {
-    await picture.decode();
-    drawCover(ctx, picture, picture.naturalWidth, picture.naturalHeight, x, y, w, h);
-  } else {
-    ctx.drawImage(await svgImage(picture, w, h), x, y, w, h);
-  }
-}
+/** The drawings behind an element, front to back. */
+const artOf = (el: Element) => [...getComputedStyle(el).backgroundImage.matchAll(/url\("([^"]+)"\)/g)].map(([, url]) => url);
+const loadArt = async (url: string) => new DOMParser().parseFromString(await (await fetch(url)).text(), "image/svg+xml").documentElement;
 
 /** The paper: a flat color, then its art. The last background is the lowest, as in CSS. */
 async function drawPaper(ctx: CanvasRenderingContext2D, sheet: Element) {
   const { width, height } = ctx.canvas;
   ctx.fillStyle = getComputedStyle(sheet).getPropertyValue("--ground");
   ctx.fillRect(0, 0, width, height);
-  for (const [, url] of [...getComputedStyle(sheet).backgroundImage.matchAll(/url\("([^"]+)"\)/g)].reverse()) {
-    const art = new DOMParser().parseFromString(await (await fetch(url)).text(), "image/svg+xml").documentElement;
+  for (const url of artOf(sheet).reverse()) {
+    const art = await loadArt(url);
     const [, , boxW, boxH] = art.getAttribute("viewBox")!.split(" ").map(Number);
     const h = (width * boxH) / boxW;
     // The side strip repeats a whole number of times, like `background-repeat: round`. Whole pixels, so no seams.
@@ -54,13 +28,15 @@ async function drawPaper(ctx: CanvasRenderingContext2D, sheet: Element) {
   }
 }
 
-/** The Front page frame: `grayscale(1) contrast(1.15)`. */
-const GRAY = [0.2445, 0.8225, 0.083, -0.075] as const;
-const NEWSPRINT: Look = { matrix: [GRAY, GRAY, GRAY], curves: [[0, 1], [0, 1], [0, 1]] };
-
-function recolor(ctx: CanvasRenderingContext2D, look: Look) {
+/** The Front page frame: `grayscale(1) contrast(1.15)`. How much red, green and blue go in, then what is added. */
+const NEWSPRINT = [0.2445, 0.8225, 0.083, -0.075] as const;
+const isNewsprint = (sheet: Element) => sheet.matches(".theme-frontpage");
+/** By hand, since Safari has no canvas filters. */
+function toNewsprint(ctx: CanvasRenderingContext2D) {
   const picture = ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height);
-  develop(picture.data, look);
+  const { data } = picture;
+  const [r, g, b, add] = NEWSPRINT;
+  for (let i = 0; i < data.length; i += 4) data[i] = data[i + 1] = data[i + 2] = r * data[i] + g * data[i + 1] + b * data[i + 2] + add * 255;
   ctx.putImageData(picture, 0, 0);
 }
 
@@ -105,25 +81,14 @@ async function drawPrintedLines(ctx: CanvasRenderingContext2D, sheet: Element, s
   ctx.letterSpacing = "0px";
 }
 
-/** The outline of a photo on the sheet, `grow` pixels bigger all round. */
-function framePath({ x, y, w, h }: Box, radius: number, grow = 0) {
+function framePath({ x, y, w, h }: Box, radius: number) {
   const path = new Path2D();
-  path.roundRect(x - grow, y - grow, w + 2 * grow, h + 2 * grow, radius && radius + grow);
+  path.roundRect(x, y, w, h, radius);
   return path;
 }
 
-function blankCanvas(width: number, height: number) {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  return canvas;
-}
-
-/** Everything the page's CSS does to the colors of a photo, first to last. */
-const tintsOf = (sheet: Element, look: Look | null) => [look, sheet.matches(".theme-frontpage") ? NEWSPRINT : null].filter((tint) => tint !== null);
-
 /** Paints a `Sheet` that is on the page, upright, without its decorations. Positions come from the page, so the two can't drift apart. */
-async function paintSheet(sheet: Element, look: Look | null, width: number) {
+async function paintSheet(sheet: Element, filtered: boolean, width: number) {
   await document.fonts.ready;
   const size = sheet.getBoundingClientRect();
   const scale = width / size.width;
@@ -134,20 +99,19 @@ async function paintSheet(sheet: Element, look: Look | null, width: number) {
   await drawPaper(ctx, sheet);
 
   const frames: { split: Element; box: Box; path: Path2D }[] = [];
-  for (const split of sheet.querySelectorAll(".split")) {
-    const box = boxWithin(split, sheet, scale);
-    const style = getComputedStyle(split);
-    const radius = parseFloat(style.borderRadius) * scale;
-    const edge = parseFloat(style.outlineWidth) * scale;
-    const path = framePath(box, radius);
-    frames.push({ split, box, path });
-    if (edge) {
-      ctx.fillStyle = style.outlineColor;
-      ctx.fill(framePath(box, radius, edge));
+  for (const split of sheet.querySelectorAll<HTMLElement>(".split")) {
+    const mount = split.parentElement!;
+    for (const url of artOf(mount)) {
+      const { x, y, w, h } = boxWithin(mount, sheet, scale);
+      ctx.drawImage(await svgImage(await loadArt(url), w, h), x, y, w, h);
     }
+    const box = boxWithin(split, sheet, scale);
+    const path = framePath(box, parseFloat(getComputedStyle(split).borderRadius) * scale);
+    frames.push({ split, box, path });
     const photo = blankCanvas(Math.ceil(box.w), Math.ceil(box.h)).getContext("2d", { willReadFrequently: true })!;
-    for (const half of split.querySelectorAll(".half")) await drawPerson(photo, half, boxWithin(half, split, scale));
-    for (const tint of tintsOf(sheet, look)) recolor(photo, tint);
+    if (filtered && split.dataset.look) photo.drawImage(await develop(split), 0, 0, photo.canvas.width, photo.canvas.height);
+    else for (const half of split.querySelectorAll(".half")) await drawPerson(photo, half, boxWithin(half, split, scale));
+    if (isNewsprint(sheet)) toNewsprint(photo);
     ctx.save();
     ctx.clip(path);
     ctx.drawImage(photo.canvas, box.x, box.y);
@@ -157,28 +121,27 @@ async function paintSheet(sheet: Element, look: Look | null, width: number) {
   return { canvas, ctx, scale, frames };
 }
 
-export async function printSheet(sheet: Element, look: Look | null): Promise<Blob> {
-  const { canvas, ctx, scale } = await paintSheet(sheet, look, 1200);
+export async function printSheet(sheet: Element): Promise<Blob> {
+  const { canvas, ctx, scale } = await paintSheet(sheet, true, 1200);
   await drawPlaced(ctx, sheet, scale);
   return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("No picture"))), "image/png"));
 }
 
-/** `recolor` for moving pictures, on the graphics chip. By hand is too slow at 30 frames a second. No curves: the video never takes a filter. */
-function tinter(width: number, height: number, tints: Look[]) {
+/** `toNewsprint` for moving pictures, on the graphics chip. By hand is too slow at 30 frames a second. */
+function newsprinter(width: number, height: number) {
   const canvas = blankCanvas(width, height);
-  const gl = tints.length ? canvas.getContext("webgl") : null;
+  const gl = canvas.getContext("webgl");
   if (!gl) {
     return (layer: CanvasRenderingContext2D) => {
-      for (const tint of tints) recolor(layer, tint);
+      toNewsprint(layer);
       return layer.canvas;
     };
   }
   const program = gl.createProgram();
   // Colors arrive multiplied by alpha, so alpha doubles as the 1 that the added amount needs.
-  const steps = tints.map((_, i) => `c = clamp(c * tint[${i}], 0., c.a);`).join("");
   for (const [type, code] of [
     [gl.VERTEX_SHADER, "attribute vec2 at; varying vec2 uv; void main() { uv = at; gl_Position = vec4(at * 2. - 1., 0, 1); }"],
-    [gl.FRAGMENT_SHADER, `precision highp float; varying vec2 uv; uniform sampler2D layer; uniform mat4 tint[${tints.length}]; void main() { vec4 c = texture2D(layer, uv); ${steps} gl_FragColor = c; }`],
+    [gl.FRAGMENT_SHADER, `precision highp float; varying vec2 uv; uniform sampler2D layer; uniform vec4 ink; void main() { vec4 c = texture2D(layer, uv); gl_FragColor = vec4(vec3(clamp(dot(c, ink), 0., c.a)), c.a); }`],
   ] as const) {
     const shader = gl.createShader(type)!;
     gl.shaderSource(shader, code);
@@ -192,7 +155,7 @@ function tinter(width: number, height: number, tints: Look[]) {
   const at = gl.getAttribLocation(program, "at");
   gl.enableVertexAttribArray(at);
   gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
-  gl.uniformMatrix4fv(gl.getUniformLocation(program, "tint"), false, tints.flatMap(({ matrix }) => [...matrix.flat(), 0, 0, 0, 1]));
+  gl.uniform4f(gl.getUniformLocation(program, "ink"), ...NEWSPRINT);
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
   for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -337,7 +300,7 @@ const MAX_PIXELS = 1_900_000;
 export async function filmSheet(sheet: Element, clips: Clips, signal: AbortSignal): Promise<Blob> {
   const size = sheet.getBoundingClientRect();
   const width = 2 * Math.floor(Math.min(1080, Math.sqrt((MAX_PIXELS * size.width) / size.height)) / 2);
-  const { canvas, ctx, scale, frames } = await paintSheet(sheet, null, width);
+  const { canvas, ctx, scale, frames } = await paintSheet(sheet, false, width);
   const tiles = frames.flatMap(({ split, box }, n) => {
     const halves = [...split.querySelectorAll(".half")];
     const isJoined = clips[n].length < halves.length;
@@ -346,13 +309,13 @@ export async function filmSheet(sheet: Element, clips: Clips, signal: AbortSigna
   const photos = new Path2D();
   for (const { path } of frames) photos.addPath(path);
   const layer = blankCanvas(width, canvas.height).getContext("2d")!;
-  const tint = tinter(width, canvas.height, tintsOf(sheet, null));
+  const finish = isNewsprint(sheet) ? newsprinter(width, canvas.height) : (video: CanvasRenderingContext2D) => video.canvas;
 
   return film(canvas, tiles, (play) => {
     play(layer);
     ctx.save();
     ctx.clip(photos);
-    ctx.drawImage(tint(layer), 0, 0);
+    ctx.drawImage(finish(layer), 0, 0);
     ctx.restore();
   }, signal);
 }

@@ -12,20 +12,29 @@ const day = ({ at }: Printed) => (at ? new Date(at).toLocaleDateString("en-GB", 
 /** The day again, as the number on a ticket: 291226. */
 const number = ({ at }: Printed) => (at ? new Date(at).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "2-digit" }).replaceAll("/", "") : "123");
 const COUNT = ["One", "Two", "Three", "Four", "Five", "Six"];
+/** The day and the month, in the middle of a postmark. */
+const postmark = (p: Printed) => day(p).toUpperCase().split(" ").slice(0, 2);
 /** The two lines of letters at the bottom of a passport. */
 const readable = (words: string) => words.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase().replace(/[^A-Z0-9]+/g, "<").slice(0, 30).padEnd(30, "<");
 
 type Line = string | { left: string } | { right: string };
-type Theme = { id: string; label: string; lines: (print: Printed) => Line[] };
+/** Where the photos lie, in hundredths of the sheet's width: the room above, below, beside and between them. `mount` is the card around each one, above, beside and below, in hundredths of the card's own width. */
+type Cut = { top: number; base: number; side?: number; gap?: number; mount?: readonly [above: number, beside: number, below: number] };
+type Theme = { id: string; label: string; cut: Cut; lines: (print: Printed) => Line[] };
 /** `lines` are centered unless they say otherwise. Where each one goes, and the paper, are in app/themes.css. */
 export const THEMES = [
-  { id: "studio", label: "Studio", lines: (p) => [{ left: "1 2 3 SMILE!" }, { right: day(p) }] },
-  { id: "film", label: "Negative", lines: (p) => [{ left: "Smile 400" }, { right: `No. ${number(p)}` }, { left: together(p.names) }, { right: day(p) }] },
-  { id: "ticket", label: "Ticket", lines: (p) => [`Admit ${COUNT[p.names.length - 1]}`, day(p), "Front row", number(p), { left: together(p.names) }, { left: "Keep this half." }] },
-  { id: "frontpage", label: "Front page", lines: (p) => ["The Daily Smile", { left: day(p) }, { right: `Edition ${number(p)}` }, `${together(p.names)} ${p.names.length > 1 ? "seen together" : "seen smiling"}`, "Witnesses say nobody blinked."] },
-  { id: "boarding", label: "Boarding pass", lines: (p) => [{ left: "Boarding pass" }, { right: "1 2 3 SMILE!" }, { left: "Here" }, { right: "There" }, { left: day(p) }, { right: `Gate ${number(p)}` }, { left: together(p.names) }] },
-  { id: "passport", label: "Passport", lines: (p) => [{ left: "Republic of Smiles" }, { left: `Issued ${day(p)}` }, { left: together(p.names) }, readable(`P ${p.names.join(" ")}`), readable(`${number(p)} 1 2 3 smile`)] },
-  { id: "gingham", label: "Gingham", lines: (p) => [together(p.names), day(p)] },
+  { id: "studio", label: "Studio", cut: { top: 9, base: 17 }, lines: (p) => [{ left: "1 2 3 SMILE!" }, { right: day(p) }] },
+  { id: "cat", label: "Long cat", cut: { top: 53, base: 26, side: 16, gap: 3.7 }, lines: () => [] },
+  { id: "smiley", label: "Smiley", cut: { top: 39, base: 47, side: 10, gap: 3.4 }, lines: () => [] },
+  { id: "ribbon", label: "Ribbon", cut: { top: 46, base: 27, side: 10.7, gap: 3.4 }, lines: (p) => [together(p.names), day(p)] },
+  { id: "daisies", label: "Daisies", cut: { top: 14, base: 44, gap: 3.4, mount: [2.85, 2.85, 2.85] }, lines: () => [] },
+  { id: "stamps", label: "Stamps", cut: { top: 9, base: 40, side: 8.7, gap: 5.6, mount: [4.84, 4.84, 15.3] }, lines: postmark },
+  { id: "film", label: "Negative", cut: { top: 13, base: 13 }, lines: (p) => [{ left: "Smile 400" }, { right: `No. ${number(p)}` }, { left: together(p.names) }, { right: day(p) }] },
+  { id: "ticket", label: "Ticket", cut: { top: 35, base: 26 }, lines: (p) => [`Admit ${COUNT[p.names.length - 1]}`, day(p), "Front row", number(p), { left: together(p.names) }, { left: "Keep this half." }] },
+  { id: "frontpage", label: "Front page", cut: { top: 32, base: 30 }, lines: (p) => ["The Daily Smile", { left: day(p) }, { right: `Edition ${number(p)}` }, `${together(p.names)} ${p.names.length > 1 ? "seen together" : "seen smiling"}`, "Witnesses say nobody blinked."] },
+  { id: "boarding", label: "Boarding pass", cut: { top: 34, base: 32 }, lines: (p) => [{ left: "Boarding pass" }, { right: "1 2 3 SMILE!" }, { left: "Here" }, { right: "There" }, { left: day(p) }, { right: `Gate ${number(p)}` }, { left: together(p.names) }] },
+  { id: "passport", label: "Passport", cut: { top: 22, base: 32 }, lines: (p) => [{ left: "Republic of Smiles" }, { left: `Issued ${day(p)}` }, { left: together(p.names) }, readable(`P ${p.names.join(" ")}`), readable(`${number(p)} 1 2 3 smile`)] },
+  { id: "gingham", label: "Gingham", cut: { top: 11, base: 30 }, lines: (p) => [together(p.names), day(p)] },
 ] as const satisfies readonly Theme[];
 
 export const LAYOUTS = [
@@ -41,6 +50,19 @@ export type ThemeId = (typeof THEMES)[number]["id"];
 /** What every print wears until its owner picks a frame in the editor. */
 export const FIRST_THEME: ThemeId = "studio";
 export type LayoutId = (typeof LAYOUTS)[number]["id"];
+
+/** A frame cut for a layout, in hundredths of the sheet's width. `photos` are 4 by 3 and `x` and `y` are their top left corners. */
+export function paperOf(theme: ThemeId, layout: LayoutId) {
+  const { top, base, side = 9, gap = 4, mount = [0, 0, 0] }: Cut = THEMES.find((t) => t.id === theme)!.cut;
+  const count = framesOf(layout);
+  const columns = layout === "grid" ? 2 : 1;
+  const card = (100 - 2 * side - (columns - 1) * gap) / columns;
+  const w = card * (1 - mount[1] / 50);
+  const row = w * 0.75 + (card * (mount[0] + mount[2])) / 100 + gap;
+  const photos = Array.from({ length: count }, (_, i) => ({ x: side + (i % columns) * (card + gap) + (card * mount[1]) / 100, y: top + Math.floor(i / columns) * row + (card * mount[0]) / 100, w }));
+  return { top, base, side, gap, mount, photos, height: top + (count / columns) * row - gap + base };
+}
+export type PaperCut = ReturnType<typeof paperOf>;
 
 export type Person = { id: string; name: string; mic: boolean; camera: boolean; decorating: boolean };
 /** As the database shows it, see `show_booth` in supabase/migrations/. */
@@ -112,4 +134,12 @@ export function slotSize(people: number, seat: number): [number, number] {
   if (people === 2 || (people === 3 && seat === 0)) return [600, 900];
   if (people <= 4 || (people === 5 && seat < 2)) return [600, 450];
   return [400, 450];
+}
+
+/** Where that person's place is in the same photo. */
+export function placeOf(people: number, seat: number) {
+  const [w, h] = slotSize(people, seat);
+  if (people === 3 && seat > 0) return { x: 600, y: (seat - 1) * 450, w, h };
+  const top = people === 6 ? 3 : 2; // How many stand in the top row.
+  return { x: (seat < top ? seat : seat - top) * w, y: seat < top ? 0 : 450, w, h };
 }
