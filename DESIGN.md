@@ -239,7 +239,7 @@ Friendly pills that press in slightly.
 - **Light:** charcoal on white with a soft shadow, for buttons on top of a photo such as Turn on camera and the homepage photo's own. Dark buttons vanish against hair.
 - **Round controls:** 2.75rem photo white icon buttons: microphone, then camera off. They sit in the top right corner of your own picture, and in the header as outlines once the picture is of the whole group, so they never cover a face. Deep red on hover, and the microphone stays deep red while muted. The camera button hides while a photo is being counted down; the microphone never does. The editor has the microphone at its top left when others are in the booth.
 - **Microphone off mark:** a small crossed-out microphone after the name of anyone in the waiting room who can't be heard.
-- **Line:** charcoal label in a 2px charcoal outline, no fill. For real actions that should not compete: Keep decorating, Take another set, and, in the small size, Save photos only, Save video only and Leave.
+- **Line:** charcoal label in a 2px charcoal outline, no fill. For real actions that should not compete: Take another set, and, in the small size, Save photos only, Save video only and Leave.
 - **Small:** 2.75rem minimum height and 0.5rem 1.125rem padding. The homepage photo control is drawn smaller (2.1rem) with an extended hit area.
 - **Hover:** red goes to #bf3a27, dark to #3b3835, light to deep cream, line fills with deep red and a photo white label, and the icon on links and submit buttons slides 3px right.
 - **Active:** scales to 0.97.
@@ -263,6 +263,9 @@ Picture-first radio cards for layouts on the create page, and frames, filters an
 
 ### Navigation
 A single bar with the logo left and one or two actions right. Booth screens show the booth code and a small outline Leave button there instead; Leave hides while photos are being taken. At 44rem and below the homepage bar is only the logo, because the hero has both actions. The logo is live SVG text: charcoal "1 2 3" over a red, slanted "SMILE!".
+
+### Opening a booth
+`Opening` fills the page from the tap on "Open the booth" until the booth is on screen: a small strip whose photos come up from dark one after another, with "Getting your booth ready." It is the same on the create page and the booth page, so the move between them doesn't show. If it fails, the form comes back with the layout still picked.
 
 ### Split frame
 The signature. `SplitFrame` is a 4:3 box with two equal columns and no gap. The visitor's half is on the left and their friend's is on the right.
@@ -304,7 +307,7 @@ The print and its video lie together like two photos on a table, with one column
 
 While the video is being made, its photos come up from dark over the time it needs. If it fails, that strip goes away and the error offers "Try again". On phones the pair is capped near half the screen height so the first button stays in view; a one-photo print has its video below it instead of beside it.
 
-Decorating comes first, then saving, and the red button moves along: "Decorate your photos" is red until the person changes something, then it becomes an outline ("Keep decorating") and "Save photos and video" turns red. The deadline sits right under them in semi-bold. After saving, nothing is red, the deadline goes, and "Yours to keep." takes its place; changing the design brings it back. The text column starts at a fixed height, so buttons hold still while lines under them change. "Save photos only" and "Save video only" are small outline buttons side by side in the save group. They are there from the start, disabled until each file is ready, so nothing moves. When the text column is 32rem or wider the buttons form two columns and those two get icons.
+Every button keeps its color from start to finish: decorating is red ("Decorate your photos", then "Keep decorating"), saving is charcoal, saving just one is an outline. The deadline sits right under them in semi-bold. After saving, the deadline goes, and "Yours to keep." takes its place; changing the design brings it back. The text column starts at a fixed height, so buttons hold still while lines under them change. "Save photos only" and "Save video only" are small outline buttons side by side in the save group. They are there from the start, disabled until each file is ready, so nothing moves. When the text column is 32rem or wider the buttons form two columns and those two get icons.
 
 "Take another set" is an outline button for the host, set apart from the save group. It opens a small photo-white dialog that names who hasn't saved and who is still decorating, with a charcoal "Keep these" first and focused. Nothing in it is red, because red means go ahead. It doesn't ask once everyone has saved. Guests are told in the waiting room that the last set was cleared. A reload brings people in the photos straight back to them.
 

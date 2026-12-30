@@ -222,3 +222,14 @@ export function Scraps() {
 export function Ticks() {
   return <svg className="ticks" viewBox="0 0 60 50" aria-hidden="true"><path pathLength="1" d="M9 27 4 8M26 26 32 5M40 33 56 20" /></svg>;
 }
+
+/** Fills the page while a booth is opened or found. The same on both pages, so moving between them doesn't show. */
+export function Opening() {
+  return (
+    <div className="opening" role="status">
+      <div className="opening-print" aria-hidden="true"><Sheet theme="studio" layout="strip" /></div>
+      <h1>Getting your booth ready.</h1>
+      <p>This only takes a moment.</p>
+    </div>
+  );
+}

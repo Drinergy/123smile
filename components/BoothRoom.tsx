@@ -10,7 +10,7 @@ import { readyPlayers } from "@/lib/keepsakes";
 import { act, leaveBooth, stay, useBooth, useReachable } from "@/lib/room";
 import { useCamera } from "@/lib/useCamera";
 import { useCall, useMic } from "@/lib/call";
-import { Icon, Logo, Paper, Ticks } from "./art";
+import { Icon, Logo, Opening, Paper, Ticks } from "./art";
 import { Late, listNames, Shoot } from "./Shoot";
 import { Video } from "./Video";
 import { CameraProblem, Controls, TurnOn, Viewfinder, type Camera, type VideoRef } from "./Viewfinder";
@@ -142,7 +142,7 @@ export function BoothRoom({ code }: { code: string }) {
           <button className="button line" onClick={() => router.push("/")}>Leave anyway</button>
         </form>
       </dialog>
-      {booth === undefined && <main className="notice"><p role="status">Finding your booth</p></main>}
+      {booth === undefined && <main><Opening /></main>}
       {booth === null && (
         <main className="notice lost">
           <div className="join-art" aria-hidden="true"><div className="split"><div className="half vacant" /><div className="half vacant"><span>hello?</span></div></div></div>

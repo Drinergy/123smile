@@ -324,7 +324,6 @@ function Keepsakes({ booth, round, me, captures, photos, design, onDecorate, pri
     const timer = setTimeout(() => setWaited(true), CLIP_WAIT_MS);
     return () => clearTimeout(timer);
   }, [captures.size]);
-  // Decorating comes first, then saving, so the red button moves along.
   const decorated = !same(design, BARE);
   const saved = round.saved.includes(me);
   const [where, setWhere] = useState(""); // Where the files went, right after saving.
@@ -407,11 +406,11 @@ function Keepsakes({ booth, round, me, captures, photos, design, onDecorate, pri
       <div className="reveal-copy">
         {intro}
         <div className="save">
-          <button type="button" className={`button ${saved || decorated ? "line" : "red"}`} onClick={onDecorate}><Icon name="pen" /> {decorated ? "Keep decorating" : "Decorate your photos"}</button>
+          <button type="button" className="button red" onClick={onDecorate}><Icon name="pen" /> {decorated ? "Keep decorating" : "Decorate your photos"}</button>
           {print?.failed ? (
             <button type="button" className="button dark" onClick={() => setPrintTries(printTries + 1)}>Try the photos again</button>
           ) : photoFile && !waiting ? (
-            <button type="button" className={`button ${decorated && !saved ? "red" : "dark"}`} onClick={() => save(...[photoFile, videoFile].filter((f) => f !== undefined))}>
+            <button type="button" className="button dark" onClick={() => save(...[photoFile, videoFile].filter((f) => f !== undefined))}>
               <Icon name="save" /> {videoFile ? "Save photos and video" : "Save photos"}
             </button>
           ) : (

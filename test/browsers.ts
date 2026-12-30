@@ -124,6 +124,22 @@ async function reopen(page: Page, url: string) {
   await next.goto(url);
   return next;
 }
+/** Breaks the page as the editor opens, then steps back in. In one go, or a redraw in between breaks it first. */
+async function hiccup(page: Page) {
+  await page.waitForFunction(() => {
+    const button = [...document.querySelectorAll("button")].find((el) => el.innerText.trim() === "Decorate your photos");
+    if (!button || document.querySelector("dialog[open]")) return false;
+    const real = Intl.ListFormat;
+    const swap = (to: unknown) => void Object.assign(Intl, { ListFormat: to });
+    swap(class { constructor() { throw new Error("made to fail"); } });
+    Object.assign(window, { heal: () => swap(real) });
+    button.click();
+    return true;
+  }, { timeout: 20_000 });
+  await shows(page, "The booth hiccuped.");
+  await page.evaluate(() => (window as unknown as { heal: () => void }).heal());
+  await press(page, "Step back in");
+}
 const canStart = (page: Page) => page.evaluate(() => [...document.querySelectorAll("button")].some((button) => button.innerText.startsWith("Start")));
 
 describe("booth", { concurrency: 3 }, () => {
@@ -153,7 +169,8 @@ describe("booth", { concurrency: 3 }, () => {
     await until(() => photos(jo), (list) => JSON.stringify(list) === JSON.stringify(first), "a reload gets the photos back from the others");
 
     await press(lola, "Save photos and video");
-    await shows(lola, "Yours to keep");
+    await shows(lola, "Yours to keep.");
+    assert.equal(await lola.$$eval(".save .button.red", (all) => all.length), 1, "the main button keeps its color after saving");
     await press(lola, "Leave");
     await lola.waitForFunction(() => location.pathname === "/");
     for (const page of all) assert.deepEqual(page.errors, []);
@@ -174,16 +191,7 @@ describe("booth", { concurrency: 3 }, () => {
       await press(page, "Stay and save");
       assert.deepEqual(await photos(page), before);
     }
-    await page.evaluate(() => {
-      const real = Intl.ListFormat;
-      const swap = (to: unknown) => void Object.assign(Intl, { ListFormat: to });
-      swap(class { constructor() { throw new Error("made to fail"); } });
-      Object.assign(window, { heal: () => swap(real) });
-    });
-    await press(page, "Decorate your photos");
-    await shows(page, "The booth hiccuped.");
-    await page.evaluate(() => (window as unknown as { heal: () => void }).heal());
-    await press(page, "Step back in");
+    await hiccup(page);
     await until(() => photos(page), (list) => JSON.stringify(list) === JSON.stringify(before), "photos survive an error");
     await press(page, "Decorate your photos");
     await page.waitForSelector(".tiny .print-line");
@@ -224,15 +232,8 @@ describe("booth", { concurrency: 3 }, () => {
     await page.evaluate(() => {
       const key = Object.keys(sessionStorage).find((name) => name.startsWith("frame:"))!;
       sessionStorage.setItem(key, JSON.stringify({ theme: "receipt", look: "gone", items: [] }));
-      const real = Intl.ListFormat;
-      const swap = (to: unknown) => void Object.assign(Intl, { ListFormat: to });
-      swap(class { constructor() { throw new Error("made to fail"); } });
-      Object.assign(window, { heal: () => swap(real) });
     });
-    await press(page, "Decorate your photos");
-    await shows(page, "The booth hiccuped.");
-    await page.evaluate(() => (window as unknown as { heal: () => void }).heal());
-    await press(page, "Step back in");
+    await hiccup(page);
     await until(retired, (kept) => kept.theme === "studio" && kept.look === "plain", "a frame that was retired becomes the first one");
     const drawn = () => page.evaluate(() => Object.keys(sessionStorage).filter((key) => key.startsWith("frame:")).length);
     assert.equal(await drawn(), 1);
@@ -574,7 +575,12 @@ describe("booth", { concurrency: 3 }, () => {
     let release = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
     await page.setRequestInterception(true);
-    page.on("request", (request) => void (request.resourceType() === "script" ? held.then(() => request.continue()) : request.continue()));
+    let cut: (() => Promise<void>) | undefined; // Loses the first try at opening a booth.
+    page.on("request", (request) => {
+      if (request.resourceType() === "script") held.then(() => request.continue());
+      else if (!cut && request.method() === "POST" && request.url().endsWith("/open_booth")) cut = () => request.abort();
+      else request.continue();
+    });
     const opened = page.goto(`${SITE}/create`);
     await page.waitForSelector('input[value="grid"]');
     await page.click('input[value="grid"]');
@@ -582,9 +588,44 @@ describe("booth", { concurrency: 3 }, () => {
     release();
     await opened;
     await press(page, "Open the booth");
+    await shows(page, "Getting your booth ready.");
+    await until(async () => !!cut, Boolean, "the booth was asked for");
+    await cut!();
+    await shows(page, "We couldn’t open a booth");
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), "Open the booth", "ready to try again");
+    await press(page, "Open the booth");
     await page.waitForFunction(() => location.pathname.startsWith("/b/"));
     await stepIn(page, page.url(), "Mara", false);
     await shows(page, "Grid of six");
+  });
+
+  test("leaving while a booth is being opened or found doesn't pull anyone back", async (t) => {
+    const page = await person(t, "#c22");
+    let answer: (() => Promise<void>) | undefined;
+    await page.setRequestInterception(true);
+    page.on("request", (request) => {
+      if (request.method() === "POST" && /\/(open|read)_booth$/.test(request.url())) answer = () => request.continue();
+      else request.continue();
+    });
+    const leaveFor = async (label: string, path: string) => {
+      await until(async () => !!answer, Boolean, "the server was asked");
+      await press(page, label);
+      await page.waitForFunction((path) => location.pathname === path, {}, path);
+      const heard = page.waitForResponse((response) => response.url().endsWith("_booth"));
+      await answer!();
+      answer = undefined;
+      const said = await (await heard).json();
+      await pause(1000);
+      assert.equal(new URL(page.url()).pathname, path);
+      return said;
+    };
+    await page.goto(`${SITE}/create`);
+    await press(page, "Open the booth");
+    assert.equal(await leaveFor("Join a booth", "/join"), true, "the booth was opened");
+    await page.type("#invite", "ABCDEF");
+    await press(page, "Join");
+    assert.equal(await leaveFor("Create a booth", "/create"), null, "no such booth");
+    assert.deepEqual(page.errors, []);
   });
 
   test("the booth survives losing the server", async (t) => {

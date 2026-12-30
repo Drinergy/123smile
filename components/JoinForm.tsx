@@ -17,13 +17,17 @@ export function JoinForm({ primary }: { primary?: boolean }) {
   async function submit(event: FormEvent) {
     event.preventDefault();
     const code = parseCode(input.current!.value);
+    const here = location.pathname;
+    let found = false;
     let offline = false;
     setBusy(true);
     try {
-      if (code && (await boothExists(code))) return router.push(`/b/${code}`);
+      found = !!code && (await boothExists(code));
     } catch {
       offline = true;
     }
+    if (location.pathname !== here) return; // They changed their mind and left.
+    if (found) return router.push(`/b/${code}`);
     setBusy(false);
     const text = offline ? "We couldn’t reach the booth. Check your connection, then try again." : code ? `There’s no booth called ${code}. Check the code with whoever sent it.` : "That doesn’t look like an invite. Paste the whole link, or type its six-character code.";
     setError({ text, at: Date.now() });
@@ -48,7 +52,7 @@ export function JoinForm({ primary }: { primary?: boolean }) {
           aria-describedby={error ? "invite-error" : undefined}
           onInput={() => setError(undefined)}
         />
-        <button type="submit" className={`button ${primary ? "red" : "dark"}`} disabled={busy || !ready}>Join <Icon name="arrow" /></button>
+        <button type="submit" className={`button ${primary ? "red" : "dark"}`} disabled={busy || !ready}>{busy ? "Finding it" : "Join"} <Icon name="arrow" /></button>
       </div>
       {/* A new key each time, so the same message is read out again. */}
       {error && <p key={error.at} id="invite-error" className="error" role="alert"><Icon name="alert" />{error.text}</p>}
