@@ -16,7 +16,7 @@ import { Video } from "./Video";
 import { CameraProblem, Controls, TurnOn, Viewfinder, type Camera, type VideoRef } from "./Viewfinder";
 
 /** Who an empty seat might be for. Seat one is always taken by whoever is looking. */
-const SAVED_FOR = ["bestie?", "your sister?", "lola?", "the loud one?", "the late one?"];
+const SAVED_FOR = ["bestie?", "your sister?", "lola?"];
 
 /** Back can't be stopped, only noticed, so with unsaved photos it first goes to a second copy of this page. */
 const stayHere = () => history.state?.stay || history.pushState({ ...history.state, stay: true }, "", location.href);

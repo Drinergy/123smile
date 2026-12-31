@@ -271,7 +271,7 @@ A single bar with the logo left and one or two actions right. Booth screens show
 The signature. `SplitFrame` is a 4:3 box with two equal columns and no gap. The visitor's half is on the left and their friend's is on the right.
 - `you` replaces the left half with live video or a photo. Without it, a cut-paper person stands in. The right half is currently always a cut-paper person.
 - Halves crop their content to fill. Live video is mirrored.
-- `GroupFrame` is the same photo for one to six cameras: one fills the frame, for a person alone or a group sharing it; two halves; one half plus two quarters; four quarters; two over three; three over three. People sit in the order they came in, the same on every screen.
+- `GroupFrame` is the same photo for one to four cameras: one fills the frame, for a person alone or a group sharing it; two halves; one half plus two quarters; four quarters. People sit in the order they came in, the same on every screen.
 - Six poses vary mood, lean, zoom and height so frames on one sheet do not repeat.
 - Cursors: a hand on what you can press, an I where you can type, a grab hand on what you can drag, an arrow on the rest.
 - Countdown and shutter cover the whole frame, across both halves.
@@ -290,8 +290,8 @@ The signature. `SplitFrame` is a 4:3 box with two equal columns and no gap. The 
 - **Layouts:** one, two, three or six frames. Six is two columns by three rows; the others are a single column.
 - **Plain:** the homepage strip uses photo white, 5cqi padding, 3.6cqi gaps and a handwritten note instead of a printed line.
 
-### The twelve frames
-Long cat, Smiley, Ribbon, Daisies and Stamps are simple, flat and bold: one idea each, made of the whole sheet, with the photos in a different place and size. The user picked them from drawn samples.
+### The thirteen frames
+Long cat, Smiley, Ribbon, Daisies and Stamps are simple, flat and bold: one idea each, made of the whole sheet, with the photos in a different place and size. The user picked them from drawn samples. New Year 2027 is a black and gold party card, after a photo card the user picked: falling foil confetti, a thin glowing line round each photo, the year in solid gold and balloons on both sides. It is the one frame with shading, because foil and balloons need light to read as gold.
 
 Studio, Negative, Ticket, Front page, Boarding pass, Passport and Gingham. Each is a printed object people know, carried by its type and layout. None is a row of drawn motifs around the photos. All art is our own.
 
@@ -330,10 +330,10 @@ A full-screen `<dialog>` opened from the reveal by the "Decorate your photos" bu
 - Wide screens get the reveal's red corner and one set of ticks. Phones and tablets get neither.
 
 ### Seats
-Six white photo prints on beige paper. An occupied seat shows live video, or a cut-paper person while the camera is off, with the name below. A vacant seat is sage, beige or blush with a handwritten guess at who is coming, such as "lola?". A new arrival drops in over 0.6s.
+Four white photo prints on beige paper. An occupied seat shows live video, or a cut-paper person while the camera is off, with the name below. A vacant seat is sage, beige or blush with a handwritten guess at who is coming, such as "lola?". A new arrival drops in over 0.6s.
 
 ### Contact sheet
-A charcoal film strip with cream sprocket holes and six square portraits, one circled in red by hand with a Caveat note. It appears once on the homepage.
+A charcoal film strip with cream sprocket holes and four square portraits, one circled in red by hand with a Caveat note. It appears once on the homepage.
 
 ## Do's and Don'ts
 

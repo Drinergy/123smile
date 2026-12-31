@@ -39,18 +39,16 @@ export default function Home() {
           </ol>
         </section>
 
-        <section className="six" aria-labelledby="six">
-          <div className="six-copy">
-            <h2 id="six">Room for six.</h2>
+        <section className="room" aria-labelledby="room">
+          <div>
+            <h2 id="room">Room for four.</h2>
             <p>Your best friend, your sister, your grandpa who holds the phone too close. Everyone joins from their own phone or laptop.</p>
             <p>All in one room? Squeeze in front of one camera. Just you? That works too.</p>
             <p>You each get the photo strip and the video. Both stay on your own screens, never on our side, and they’re gone once you leave. Save yours before you go.</p>
           </div>
           <div className="contact" aria-hidden="true">
-            <div><Paper look={5} mood="laugh" /></div>
             <div><Paper look={3} mood="wink" peace /></div>
             <div><Paper look={1} mood="kiss" /></div>
-            <div><Paper look={2} mood="smile" /></div>
             <div className="keeper"><Paper look={4} mood="laugh" lean={-5} /><svg viewBox="0 0 120 120"><path d="M66 6C28 2 4 28 7 64s34 52 64 48 46-34 42-62S86 6 52 12" /></svg></div>
             <div><Paper look={0} mood="kiss" lean={5} /></div>
             <span>this one!</span>

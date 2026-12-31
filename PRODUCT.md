@@ -35,7 +35,7 @@ The core flow:
 
 ## Capabilities and Constraints
 
-- Up to 6 people per booth.
+- Up to 4 people per booth.
 - No accounts. The invite link is all a guest needs. Each tab gets a secret of its own, and the database checks it, so nobody can act as someone else. The browser remembers the last booth someone stepped into (its code, that id and secret, and which set they had photos of, never a picture), so closing the browser doesn't cost them their place. Leaving the booth erases it.
 - The person who opened the booth starts the photos. While they are out, someone else inside can, so a booth is never stuck.
 - Photos and clips are only in the open page's memory. Closing the booth, the tab or the browser erases them, so people must save first, and the app asks before they leave unsaved. Decided by the user. The booth itself (names, no pictures) is deleted after 24 hours.

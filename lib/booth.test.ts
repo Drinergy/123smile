@@ -33,10 +33,10 @@ test("every group fills the whole photo", () => {
   }
 });
 
-test("every frame prints something real for one to six people", () => {
-  const names = ["Mara", "Jo", "Christopher John", "Zoë", "小林", "Bea"];
+test("every frame prints something real for every size of group", () => {
+  const names = ["Mara", "Jo", "Christopher John", "Zoë"];
   for (const { id, lines } of THEMES)
-    for (let n = 1; n <= names.length; n++)
+    for (let n = 1; n <= MAX_PEOPLE; n++)
       for (const line of lines({ names: names.slice(0, n), at: Date.UTC(2026, 11, 29, 12) })) {
         const words = typeof line === "string" ? line : Object.values(line)[0];
         assert.ok(words && !/undefined|NaN|Invalid/.test(words), `${id} for ${n}: ${words}`);
@@ -46,5 +46,5 @@ test("every frame prints something real for one to six people", () => {
 test("names are listed while they fit, then counted", () => {
   assert.equal(together(["Mara"]), "Mara");
   assert.equal(together(["Mara", "Jo", "Bea"]), "Mara, Jo & Bea");
-  assert.equal(together(Array(6).fill("Christopher John")), "Christopher John & 5 more");
+  assert.equal(together(Array(4).fill("Christopher John")), "Christopher John & 3 more");
 });

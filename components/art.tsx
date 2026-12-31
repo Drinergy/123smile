@@ -99,7 +99,7 @@ const POSES = [
   { you: { mood: "laugh", lean: 15, zoom: 1.12 }, friend: { mood: "kiss", lean: -13, zoom: 1.05 } },
 ] as const;
 
-/** One photo, up to six places. Anyone without a picture is a cut-paper person. `over` lies on top of each place. */
+/** One photo, up to four places. Anyone without a picture is a cut-paper person. `over` lies on top of each place. */
 export function GroupFrame({ pose, people, over, children, ...data }: { pose: number; people: ReactNode[]; over?: ReactNode[]; children?: ReactNode; [data: `data-${string}`]: string | number | boolean | undefined }) {
   const p = POSES[pose % POSES.length];
   return (

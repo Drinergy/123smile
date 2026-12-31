@@ -19,9 +19,9 @@ It isn't a video call with a screenshot at the end. You see and hear each other 
 
 ### 1. Get everyone in
 
-Open a booth, pick a layout, and send the link. There's room for six. While you wait, the empty seats wonder who's missing.
+Open a booth, pick a layout, and send the link. There's room for four. While you wait, the empty seats wonder who's missing.
 
-![The waiting room with four friends inside and two empty seats marked "the loud one?" and "the late one?"](docs/screenshots/waiting.webp)
+![The waiting room with three friends inside and an empty seat marked "lola?"](docs/screenshots/waiting.webp)
 
 ### 2. Strike a pose
 
@@ -31,7 +31,7 @@ Fix your hair, make a plan, then anyone taps to start. 1, 2, 3, smile! Camera sh
 
 ### 3. Look at you all
 
-The strip is the same for everyone, but the decorating is yours. Pick from twelve frames, from a very long cat and a sheet of postage stamps to a cinema ticket and a front page. Then add stickers, whatever you want to write on it, and a filter that remakes the photo: an old coin booth, a home video, a 2003 digicam, a 1974 album. Your sister can't veto your stickers. She has her own copy.
+The strip is the same for everyone, but the decorating is yours. Pick from thirteen frames, from a very long cat and a sheet of postage stamps to a cinema ticket and a front page. Then add stickers, whatever you want to write on it, and a filter that remakes the photo: an old coin booth, a home video, a 2003 digicam, a 1974 album. Your sister can't veto your stickers. She has her own copy.
 
 ![The finished strip beside the words "Look at you all"](docs/screenshots/reveal.webp)
 

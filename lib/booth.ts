@@ -1,9 +1,9 @@
-export const MAX_PEOPLE = 6;
+export const MAX_PEOPLE = 4;
 
 /** What a frame prints: who is in the photos, and when. Never the booth code, which lets anyone who sees the photo walk in. */
 export type Printed = { names: string[]; at?: number };
 
-/** Six long names in one line would be too small to read. */
+/** Four long names in one line would be too small to read. */
 export function together(names: string[], and = " & ") {
   const all = [names.slice(0, -1).join(", "), names.at(-1)].filter(Boolean).join(and);
   return all.length <= 36 ? all : `${names[0]}${and}${names.length - 1} more`;
@@ -11,7 +11,7 @@ export function together(names: string[], and = " & ") {
 const day = ({ at }: Printed) => (at ? new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "Today");
 /** The day again, as the number on a ticket: 291226. */
 const number = ({ at }: Printed) => (at ? new Date(at).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "2-digit" }).replaceAll("/", "") : "123");
-const COUNT = ["One", "Two", "Three", "Four", "Five", "Six"];
+const COUNT = ["One", "Two", "Three", "Four"];
 /** The day and the month, in the middle of a postmark. */
 const postmark = (p: Printed) => day(p).toUpperCase().split(" ").slice(0, 2);
 /** The two lines of letters at the bottom of a passport. */
@@ -24,6 +24,7 @@ type Theme = { id: string; label: string; cut: Cut; lines: (print: Printed) => L
 /** `lines` are centered unless they say otherwise. Where each one goes, and the paper, are in app/themes.css. */
 export const THEMES = [
   { id: "studio", label: "Studio", cut: { top: 9, base: 17 }, lines: (p) => [{ left: "1 2 3 SMILE!" }, { right: day(p) }] },
+  { id: "newyear", label: "New Year 2027", cut: { top: 13, base: 52, side: 9.5, gap: 2, mount: [2.85, 2.85, 2.85] }, lines: () => [] },
   { id: "cat", label: "Long cat", cut: { top: 53, base: 26, side: 16, gap: 3.7 }, lines: () => [] },
   { id: "smiley", label: "Smiley", cut: { top: 39, base: 47, side: 10, gap: 3.4 }, lines: () => [] },
   { id: "ribbon", label: "Ribbon", cut: { top: 46, base: 27, side: 10.7, gap: 3.4 }, lines: (p) => [together(p.names), day(p)] },
@@ -132,14 +133,12 @@ export const roundSeconds = (frames: number) => Math.ceil((frames * CYCLE_MS) / 
 export function slotSize(people: number, seat: number): [number, number] {
   if (people === 1) return [1200, 900];
   if (people === 2 || (people === 3 && seat === 0)) return [600, 900];
-  if (people <= 4 || (people === 5 && seat < 2)) return [600, 450];
-  return [400, 450];
+  return [600, 450];
 }
 
 /** Where that person's place is in the same photo. */
 export function placeOf(people: number, seat: number) {
   const [w, h] = slotSize(people, seat);
   if (people === 3 && seat > 0) return { x: 600, y: (seat - 1) * 450, w, h };
-  const top = people === 6 ? 3 : 2; // How many stand in the top row.
-  return { x: (seat < top ? seat : seat - top) * w, y: seat < top ? 0 : 450, w, h };
+  return { x: (seat % 2) * 600, y: seat < 2 ? 0 : 450, w, h };
 }

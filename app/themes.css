@@ -17,6 +17,8 @@
 .theme-studio .line-1 { bottom: 6.6cqi; font-weight: 700; font-family: var(--display); --big: 5.4cqi; letter-spacing: -0.02em; }
 .theme-studio .line-2 { bottom: 7cqi; }
 
+.theme-newyear { --ground: #0c0906; --photo-art: url(/themes/newyear-photo.svg); --art-base: url(/themes/newyear-base.svg); --art-side: url(/themes/newyear-side.svg); }
+
 .theme-cat { --ground: #ffb9c6; --round: 4.3cqi; --art-top: url(/themes/cat-top.svg); --art-base: url(/themes/cat-base.svg); --art-side: url(/themes/cat-side.svg); }
 
 .theme-smiley { --ground: #ffd335; --round: 5.6cqi; --art-top: url(/themes/smiley-top.svg); --art-base: url(/themes/smiley-base.svg); }
@@ -28,8 +30,8 @@
 
 .theme-daisies { --ground: #8cc8f2; --round: 2cqi; --photo-art: url(/themes/daisies-photo.svg); --art-top: url(/themes/daisies-top.svg); --art-base: url(/themes/daisies-base.svg); --art-side: url(/themes/daisies-side.svg); }
 
-/* One tall side piece here, cut off by the sheet: a flower must not stretch. */
-.sheet.theme-daisies { background-repeat: no-repeat; }
+/* One tall side piece here, cut off by the sheet: a flower or confetti must not stretch. */
+.sheet:is(.theme-daisies, .theme-newyear) { background-repeat: no-repeat; }
 
 .theme-stamps { --ground: #2f7a63; --print: #fffdf6; --art-base: url(/themes/stamps-base.svg); }
 .theme-stamps .mount { --photo-art: url(/themes/stamps-photo-1.svg); }

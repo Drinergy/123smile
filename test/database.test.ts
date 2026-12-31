@@ -44,12 +44,12 @@ test("a taken code, a wrong layout and a missing booth are turned away", async (
   assert.equal(await call("stay", { ...b.as(1), p_code: "YYYYYY", p_name: "N", p_mic: false, p_camera: false }), null);
 });
 
-test("seats six, then holds the door", async () => {
+test("seats four, then holds the door", async () => {
   const b = await booth();
-  for (let n = 1; n <= 7; n++) await b.stay(n);
-  assert.deepEqual(ids(await b.read()), ["1-1", "2-2", "3-3", "4-4", "5-5", "6-6"]);
+  for (let n = 1; n <= 5; n++) await b.stay(n);
+  assert.deepEqual(ids(await b.read()), ["1-1", "2-2", "3-3", "4-4"]);
   await b.leave(3);
-  assert.deepEqual(ids(await b.stay(7)).at(-1), "7-7");
+  assert.deepEqual(ids(await b.stay(5)).at(-1), "5-5");
 });
 
 test("checking in changes nothing for the others, turning the camera on does", async () => {
@@ -265,12 +265,12 @@ test("what was pressed for an earlier photo or set changes nothing", async () =>
 
 test("someone in the photos keeps their place while their phone is locked", async () => {
   const b = await booth();
-  for (let n = 1; n <= 6; n++) await b.stay(n);
+  for (let n = 1; n <= 4; n++) await b.stay(n);
   await b.act(1, "start");
-  await b.crash(6);
-  const seen = await b.stay(7);
-  assert.deepEqual([isFull(seen), ids(seen).length], [true, 5]);
-  assert.equal(ids(await b.stay(6)).at(-1), "6-6");
-  await b.leave(6);
-  assert.equal(ids(await b.stay(7)).at(-1), "7-7");
+  await b.crash(4);
+  const seen = await b.stay(5);
+  assert.deepEqual([isFull(seen), ids(seen).length], [true, 3]);
+  assert.equal(ids(await b.stay(4)).at(-1), "4-4");
+  await b.leave(4);
+  assert.equal(ids(await b.stay(5)).at(-1), "5-5");
 });
