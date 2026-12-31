@@ -255,7 +255,7 @@ p .unheard { display: inline-block; margin-left: 0.4rem; vertical-align: -0.2em;
 .door form .button { margin-top: 0.75rem; justify-self: start; }
 
 /* The seats are only as wide as lets both rows fit the window. */
-.waiting { display: grid; grid-template-columns: minmax(0, max(26rem, (100dvh - 25.5rem) * 1.4)) minmax(20rem, 26rem); grid-template-rows: auto 1fr; gap: 1.75rem clamp(2rem, 4vw, 4rem); padding: 0.75rem var(--gutter) 3rem; }
+.waiting { display: grid; grid-template-columns: minmax(0, max(26rem, (100dvh - 25.5rem) * 1.4)) minmax(20rem, 26rem); justify-content: space-between; grid-template-rows: auto 1fr; gap: 1.75rem clamp(2rem, 4vw, 4rem); padding: 0.75rem var(--gutter) 3rem; }
 .waiting-head { grid-column: 1 / -1; }
 .waiting-head p { margin-top: 0.7rem; font-size: 1.125rem; }
 .people { background: #d9b98b; display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; padding: 1.1rem; align-self: start; box-shadow: var(--lift); }
@@ -397,8 +397,9 @@ p .unheard { display: inline-block; margin-left: 0.4rem; vertical-align: -0.2em;
 .editor-panel { grid-area: 1 / 2 / span 2; display: grid; grid-template-rows: auto auto minmax(0, 1fr); background: var(--photo); }
 /* Absolute, so the stage and tools keep their own rows. */
 .editor-mic { position: absolute; grid-area: 1 / 1; place-self: start; z-index: 1; margin: 0.75rem; }
-.editor-panel header { display: flex; align-items: center; gap: 1.25rem; padding: 1.5rem 1.75rem 1rem; }
-.editor-panel h2 { font-size: 1.75rem; margin-right: auto; }
+.editor-panel header { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.25rem; padding: 1.5rem 1.75rem 1rem; }
+.editor-panel header .line { margin-right: auto; }
+.editor-panel h2 { order: 1; flex-basis: 100%; font-size: 1.75rem; }
 .undo { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.75rem; padding: 0; border: 0; background: none; font-weight: 500; }
 .undo:not(:disabled):hover { text-decoration: underline; text-underline-offset: 0.2em; }
 .undo:disabled { color: var(--ink-soft); }
@@ -544,7 +545,7 @@ p .unheard { display: inline-block; margin-left: 0.4rem; vertical-align: -0.2em;
   .editor[open] { grid-template: auto minmax(0, 1fr) auto auto minmax(0, min(15.5rem, 38dvh)) / minmax(0, 1fr); }
   .editor-panel { display: contents; }
   .editor-panel header { grid-area: 1 / 1; gap: 0.75rem; padding: 0.75rem var(--gutter); }
-  .editor-panel h2 { font-size: 1.25rem; }
+  .editor-panel h2 { position: absolute; clip-path: inset(50%); } /* No room, but still read out. */
   .editor-panel .button { min-height: 2.75rem; padding-inline: 1.25rem; }
   .editor-mic { grid-area: 2 / 1; margin: 0.5rem; }
   .stage { grid-area: 2 / 1; padding: 0.5rem 1.5rem 1.5rem; mask-image: linear-gradient(#000 calc(100% - 1.5rem), transparent); }
@@ -558,6 +559,7 @@ p .unheard { display: inline-block; margin-left: 0.4rem; vertical-align: -0.2em;
 
 @media (min-width: 30.01rem) and (max-width: 62rem) and (orientation: landscape) {
   .editor[open] { grid-template-columns: minmax(0, 1fr) 22rem; }
+  .editor-panel header .button { padding-inline: 1.25rem; }
 }
 
 @media (min-width: 40rem) and (max-width: 62rem) and (orientation: portrait) {

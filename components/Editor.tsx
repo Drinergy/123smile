@@ -74,6 +74,7 @@ type EditorProps = { booth: Booth; print: Printed; photos: (frame: number) => Re
 
 export function Editor({ booth, print, photos, design, onChange, onDone, mic, low }: EditorProps) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const asking = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const grab = useRef<{ by: Element; pointer: number; to: (x: number, y: number) => Partial<Item> } | null>(null);
@@ -168,6 +169,13 @@ export function Editor({ booth, print, photos, design, onChange, onDone, mic, lo
     const stays = document.activeElement?.matches(".placed") ? last.items.some((item) => item.id === picked) : past.length > 1;
     if (!stays) focusTab();
     say("Undone");
+  };
+
+  /** Puts the print back to how it was when the editor opened. */
+  const discard = () => {
+    asking.current!.close(); // First, or the browser can't give the focus back to the button behind the editor.
+    onChange(past[0]);
+    dialog.current!.close();
   };
 
   const hold = (event: PointerEvent, item: Item, to: (x: number, y: number) => Partial<Item>) => {
@@ -335,60 +343,73 @@ export function Editor({ booth, print, photos, design, onChange, onDone, mic, lo
   );
 
   return (
-    <dialog ref={dialog} className="editor" aria-labelledby="editor-title" onClose={onDone} onKeyDown={pressUndo}>
-      <div className="stage" ref={stage} onClick={tapPaper}>
-        <div className={`bench layout-${booth.layout}`} style={{ "--height": paper.height } as CSSProperties}>
-          <DecoratedSheet design={design} layout={booth.layout} print={print} photos={photos} above={grips}>
-            {design.items.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className={`placed ${item.kind}`}
-                style={placeStyle(item)}
-                aria-label={`${nameOf(item)}. Arrow keys move it.`}
-                aria-pressed={item === selected}
-                onFocus={() => item !== selected && pick(item)}
-                onClick={(event) => event.currentTarget.focus()} // Safari doesn't by itself.
-                onPointerDown={(event) => holdItem(event, item)}
-                onPointerMove={(event) => drag(event, item)}
-                onLostPointerCapture={drop}
-                onKeyDown={(event) => press(event, item)}
-              >
-                {inside(item)}
-              </button>
-            ))}
-          </DecoratedSheet>
-          <Ticks />
+    <>
+      <dialog ref={dialog} className="editor" aria-labelledby="editor-title" onClose={onDone} onKeyDown={pressUndo}>
+        <div className="stage" ref={stage} onClick={tapPaper}>
+          <div className={`bench layout-${booth.layout}`} style={{ "--height": paper.height } as CSSProperties}>
+            <DecoratedSheet design={design} layout={booth.layout} print={print} photos={photos} above={grips}>
+              {design.items.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`placed ${item.kind}`}
+                  style={placeStyle(item)}
+                  aria-label={`${nameOf(item)}. Arrow keys move it.`}
+                  aria-pressed={item === selected}
+                  onFocus={() => item !== selected && pick(item)}
+                  onClick={(event) => event.currentTarget.focus()} // Safari doesn't by itself.
+                  onPointerDown={(event) => holdItem(event, item)}
+                  onPointerMove={(event) => drag(event, item)}
+                  onLostPointerCapture={drop}
+                  onKeyDown={(event) => press(event, item)}
+                >
+                  {inside(item)}
+                </button>
+              ))}
+            </DecoratedSheet>
+            <Ticks />
+          </div>
         </div>
-      </div>
-      {mic && <div className="editor-mic">{mic}</div>}
-      <div className="tools" onKeyDown={(event) => selected && press(event, selected)}>
-        {selected && tools ? (
-          <>
-            {tools.map(({ icon, label, keys, patch }) => (
-              <button key={label} type="button" aria-label={label} title={`${label} (${keys[0]})`} onClick={() => change(selected.id, patch, label)}><Icon name={icon} /></button>
-            ))}
-            <button type="button" aria-label={`Remove ${nameOf(selected)}`} title="Remove (Delete)" onClick={() => (remove(selected), focusTab())}><Icon name="trash" /></button>
-            <p>Drag it, or tap where you want it.</p>
-          </>
-        ) : (
-          design.items.length > 0 && (tab === "Stickers" || tab === "Text") && <p>Tap a sticker or your text to change it.</p>
-        )}
-      </div>
-      <div className="editor-panel">
-        <header>
-          <h2 id="editor-title" ref={title} tabIndex={-1}>Make it yours.</h2>
-          <button type="button" className="undo" title="Undo (Ctrl+Z or ⌘Z)" disabled={!past.length} onClick={undo}><Icon name="undo" /> Undo</button>
-          <button type="button" className="button red" onClick={() => dialog.current!.close()}>Done</button>
-        </header>
-        <div className="tabs" role="tablist" aria-label="Decorations" onKeyDown={pressTab}>
-          {TABS.map((name) => (
-            <button key={name} type="button" role="tab" id={`tab-${name}`} aria-selected={name === tab} tabIndex={name === tab ? 0 : -1} onClick={() => open(name)}>{name}</button>
-          ))}
+        {mic && <div className="editor-mic">{mic}</div>}
+        <div className="tools" onKeyDown={(event) => selected && press(event, selected)}>
+          {selected && tools ? (
+            <>
+              {tools.map(({ icon, label, keys, patch }) => (
+                <button key={label} type="button" aria-label={label} title={`${label} (${keys[0]})`} onClick={() => change(selected.id, patch, label)}><Icon name={icon} /></button>
+              ))}
+              <button type="button" aria-label={`Remove ${nameOf(selected)}`} title="Remove (Delete)" onClick={() => (remove(selected), focusTab())}><Icon name="trash" /></button>
+              <p>Drag it, or tap where you want it.</p>
+            </>
+          ) : (
+            design.items.length > 0 && (tab === "Stickers" || tab === "Text") && <p>Tap a sticker or your text to change it.</p>
+          )}
         </div>
-        <div className="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>{panels[tab]}</div>
-      </div>
-      <p className="sr-only" aria-live="polite">{said}</p>
-    </dialog>
+        <div className="editor-panel">
+          <header>
+            <h2 id="editor-title" ref={title} tabIndex={-1}>Make it yours.</h2>
+            <button type="button" className="button line" onClick={() => (past.length ? asking.current!.showModal() : dialog.current!.close())}>Cancel</button>
+            <button type="button" className="undo" title="Undo (Ctrl+Z or ⌘Z)" disabled={!past.length} onClick={undo}><Icon name="undo" /> Undo</button>
+            <button type="button" className="button red" onClick={() => dialog.current!.close()}>Done</button>
+          </header>
+          <div className="tabs" role="tablist" aria-label="Decorations" onKeyDown={pressTab}>
+            {TABS.map((name) => (
+              <button key={name} type="button" role="tab" id={`tab-${name}`} aria-selected={name === tab} tabIndex={name === tab ? 0 : -1} onClick={() => open(name)}>{name}</button>
+            ))}
+          </div>
+          <div className="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>{panels[tab]}</div>
+        </div>
+        <p className="sr-only" aria-live="polite">{said}</p>
+      </dialog>
+      {/* Beside the editor, not in it: React would take this one closing for the editor closing. */}
+      <dialog ref={asking} className="ask" aria-labelledby="discard-title" aria-describedby="discard-why">
+        <h2 id="discard-title">Discard your changes?</h2>
+        <p id="discard-why">Your photos go back to how they looked when you opened this.</p>
+        {/* The safe choice comes first, so it gets the focus. */}
+        <form method="dialog" className="actions">
+          <button className="button dark">Keep decorating</button>
+          <button className="button line" onClick={discard}>Discard</button>
+        </form>
+      </dialog>
+    </>
   );
 }

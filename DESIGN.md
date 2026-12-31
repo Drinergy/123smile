@@ -323,6 +323,7 @@ A full-screen `<dialog>` opened from the reveal by the "Decorate your photos" bu
 - **Lettering:** Caveat with a contrasting edge, in white, black, red, yellow or blue. Long text shrinks to stay on the print.
 - **Filters:** seven old ways to make a picture, in `lib/looks.ts`. They remake the photo itself (detail, light, color, ink), never lay a tint over it, and faces stay easy to recognize. Each works on a whole photo, not on each person, 960px wide and off the page in a worker. The page and the saved file use the same result. They never touch the paper or the video.
 - **Selection:** a dashed charcoal outline, a red round handle for size and turn, and five round tool buttons below. Dragging always has another way: tap the print, arrow keys, + and -, [ and ], or the buttons, whose tooltips name the keys. Undo also answers to Ctrl+Z and ⌘Z.
+- **Cancel:** on the left of the top row, with Undo and Done on the right. It puts the print back to how it was when the editor opened, and asks first if anything changed. Escape keeps the work, like Done. Portrait phones and tablets have no room for the title, so it is only read out.
 - Tiny prints in the Frames tab show the whole frame, scaled to fit a 4:5 box.
 - Positions are hundredths of the sheet's width, with y counted from below the room at the top, so a design looks the same at any size.
 - Tapping beside the print, or opening Frames or Filters, lets go of the selected item.

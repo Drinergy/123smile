@@ -225,6 +225,28 @@ describe("booth", { concurrency: 3 }, () => {
     await press(page, "Filters");
     await (await page.$('aria/As it was[role="radio"]'))!.evaluate((radio) => (radio as HTMLInputElement).click());
     await press(page, "Done");
+    const editing = (open: boolean) => page.waitForFunction((open) => !!document.querySelector(".editor") === open, { timeout: 5_000 }, open).catch(() => assert.fail(`the editor never ${open ? "opened" : "closed"}`));
+    await editing(false);
+    await press(page, "Decorate your photos");
+    await editing(true);
+    await press(page, "Cancel");
+    await editing(false); // Nothing changed, so nothing is asked.
+    // By keyboard, since a click made by code doesn't move the focus.
+    await page.focus(".save .button.red");
+    await page.keyboard.press("Enter");
+    await (await page.waitForSelector('aria/Long cat[role="radio"]'))!.evaluate((radio) => (radio as HTMLInputElement).click());
+    await page.waitForSelector(".bench .theme-cat");
+    await press(page, "Cancel");
+    await shows(page, "Discard your changes?");
+    await press(page, "Keep decorating");
+    await page.waitForFunction(() => !document.querySelector(".ask[open]"));
+    await pause(300);
+    assert.ok(await page.$(".editor[open] .bench .theme-cat"), "keeping on loses nothing");
+    await press(page, "Cancel");
+    await press(page, "Discard");
+    await editing(false);
+    assert.ok(await page.$(".reveal-sheet .theme-studio"), "Cancel puts the print back");
+    assert.equal(await page.evaluate(() => (document.activeElement as HTMLElement).innerText.trim()), "Decorate your photos", "the keyboard is back where it was");
     const retired = () => page.evaluate(() => {
       const key = Object.keys(sessionStorage).find((name) => name.startsWith("frame:"))!;
       return JSON.parse(sessionStorage.getItem(key)!);
