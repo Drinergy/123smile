@@ -39,10 +39,15 @@ export const THEMES = [
 ] as const satisfies readonly Theme[];
 
 export const LAYOUTS = [
-  { id: "one", label: "One big one", frames: 1 },
-  { id: "two", label: "Two up", frames: 2 },
-  { id: "strip", label: "Strip of three", frames: 3 },
-  { id: "grid", label: "Grid of six", frames: 6 },
+  { id: "one", label: "One big one", frames: 1, columns: 1 },
+  { id: "two", label: "Two up", frames: 2, columns: 1 },
+  { id: "strip", label: "Strip of three", frames: 3, columns: 1 },
+  { id: "grid", label: "Grid of six", frames: 6, columns: 2 },
+  // The rest of what Custom can make, up to two across and four down. More across makes faces too small with four people.
+  { id: "four", label: "Strip of four", frames: 4, columns: 1 },
+  { id: "pair", label: "Side by side", frames: 2, columns: 2 },
+  { id: "square", label: "Grid of four", frames: 4, columns: 2 },
+  { id: "eight", label: "Grid of eight", frames: 8, columns: 2 },
 ] as const;
 
 export const framesOf = (layout: LayoutId) => LAYOUTS.find((l) => l.id === layout)!.frames;
@@ -55,13 +60,12 @@ export type LayoutId = (typeof LAYOUTS)[number]["id"];
 /** A frame cut for a layout, in hundredths of the sheet's width. `photos` are 4 by 3 and `x` and `y` are their top left corners. */
 export function paperOf(theme: ThemeId, layout: LayoutId) {
   const { top, base, side = 9, gap = 4, mount = [0, 0, 0] }: Cut = THEMES.find((t) => t.id === theme)!.cut;
-  const count = framesOf(layout);
-  const columns = layout === "grid" ? 2 : 1;
+  const { frames: count, columns } = LAYOUTS.find((l) => l.id === layout)!;
   const card = (100 - 2 * side - (columns - 1) * gap) / columns;
   const w = card * (1 - mount[1] / 50);
   const row = w * 0.75 + (card * (mount[0] + mount[2])) / 100 + gap;
   const photos = Array.from({ length: count }, (_, i) => ({ x: side + (i % columns) * (card + gap) + (card * mount[1]) / 100, y: top + Math.floor(i / columns) * row + (card * mount[0]) / 100, w }));
-  return { top, base, side, gap, mount, photos, height: top + (count / columns) * row - gap + base };
+  return { top, base, side, gap, mount, columns, photos, height: top + (count / columns) * row - gap + base };
 }
 export type PaperCut = ReturnType<typeof paperOf>;
 

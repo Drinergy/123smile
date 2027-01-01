@@ -203,7 +203,7 @@ Above laptop size the root font size grows with the window, `clamp(100%, min(1.0
 
 Breakpoints:
 - **75rem and up:** the create form centers beside its preview, and the photos get their widest layout.
-- **62rem:** layout cards shrink to 62%, still four in a row, and the waiting room stacks its side panel under the seats, or above them while you are alone, since sending the link comes first.
+- **62rem:** layout cards shrink to 62%, four in a row with Custom as one wide card below them, and the waiting room stacks its side panel under the seats, or above them while you are alone, since sending the link comes first.
 - **44rem:** two-column layouts become one. Seats become two columns, and the create and door submit buttons go full width.
 
 The create button is sticky at the bottom of its form on a cream ground, with safe-area padding on small screens.
@@ -252,6 +252,7 @@ Medium charcoal with a 1px charcoal underline, 0.2em below, that thickens to 2px
 ### Options
 Picture-first radio cards for layouts on the create page, and frames, filters and ink colors in the editor.
 - **Default:** deep cream, 0.9rem corners, a tiny real print of their own first photo in that frame, or a 6.75rem charcoal layout diagram, then the label.
+- **Custom:** its diagram is the whole two by four, with the photos you get filled in and the rest outlined. Picking it shows two rows of small number cards, "Photos across" and "Photos down".
 - **Hover:** #e2d6c1.
 - **Selected:** photo white with a 3px inset red ring.
 - **Focus:** 3px charcoal outline, 2px away. The native radio stays in place, invisible, over the whole card.
@@ -287,7 +288,7 @@ The signature. `SplitFrame` is a 4:3 box with two equal columns and no gap. The 
 - **Cut:** where the photos lie is `cut` in `lib/booth.ts`: room above, below, beside and between them, and a card around each (`--photo-art`: a white border, a stamp). `paperOf` works out every position, and `carry` moves stickers to the same spot on the same photo when the frame changes. Front page turns photos black and white.
 - **Printed lines:** each frame lists its lines in `lib/booth.ts` from the names and date, never the booth code: anyone who saw the photo could walk in. They shrink to fit and sit on clear paper. Names over 36 letters become "Mara & 5 more".
 - **Type:** Anton (`--poster`), Bodoni Moda (`--serif`), IBM Plex Mono (`--mono`) and Pirata One (`--blackletter`) are for printed frames only, and load when a frame needs them.
-- **Layouts:** one, two, three or six frames. Six is two columns by three rows; the others are a single column.
+- **Layouts:** one or two photos across and one to four down. One big one, Two up, Strip of three and Grid of six have cards of their own; Custom makes the rest. Three across is left out on purpose: with four people in each photo, faces get too small.
 - **Plain:** the homepage strip uses photo white, 5cqi padding, 3.6cqi gaps and a handwritten note instead of a printed line.
 
 ### The thirteen frames

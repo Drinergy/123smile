@@ -200,8 +200,9 @@ async function cue(video: HTMLVideoElement) {
   return within(PATIENCE_MS, seeked).then(() => video, () => null);
 }
 
-/** What was filmed of one person, best first, and where it plays. Clips straight from a camera are mirrored, like the preview people posed to. */
-type Tile = { takes: Blob[]; box: Box; mirror: boolean };
+/** Where a clip plays. Clips straight from a camera are mirrored, like the preview people posed to. `from` is the part of a joined clip to show. */
+type Spot = { box: Box; from?: Box };
+type Tile = { takes: Blob[]; spots: Spot[] };
 
 /** Plays the clips together and records `canvas`, so it takes as long as the clips do. `paint` draws one moment, using `play` for the clips. */
 async function film(canvas: HTMLCanvasElement, tiles: Tile[], paint: (play: (ctx: CanvasRenderingContext2D) => void) => void, signal: AbortSignal): Promise<Blob> {
@@ -231,8 +232,12 @@ async function film(canvas: HTMLCanvasElement, tiles: Tile[], paint: (play: (ctx
     const draw = () =>
       paint((ctx) =>
         videos.forEach((v, i) => {
-          const { box, mirror } = tiles[i];
-          if (v && v.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) drawCover(ctx, v, v.videoWidth, v.videoHeight, box.x, box.y, box.w, box.h, mirror);
+          if (!v || v.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+          for (const { box, from } of tiles[i].spots) {
+            // Two pixels in, or the neighbor's color shows along the edge.
+            if (from) ctx.drawImage(v, from.x + 2, from.y + 2, from.w - 4, from.h - 4, box.x, box.y, box.w, box.h);
+            else drawCover(ctx, v, v.videoWidth, v.videoHeight, box.x, box.y, box.w, box.h, true);
+          }
         }),
       );
     draw();
@@ -267,45 +272,42 @@ async function film(canvas: HTMLCanvasElement, tiles: Tile[], paint: (play: (ctx
   }
 }
 
-/** What was filmed, by photo, then by person. */
-export type Clips = Blob[][][];
+/** One recording, best take first, and who it shows. `from` is where they are in it, once several people share one. */
+export type Reel = { takes: Blob[]; shows: { frame: number; person: number; from?: Box }[] };
 
-/** Phones can only play a few videos at once. Past this, each photo's clips are joined into one first. */
+/** Phones can only play a few videos at once. Past this, clips are joined first, this many people into each. */
 export const AT_ONCE = 6;
-
-/** Joins the clips of each photo into one, a photo at a time. Anyone without a clip stays as they are in the photo. */
-export async function joinClips(sheet: Element, clips: Clips, signal: AbortSignal): Promise<Clips> {
-  const joined: Clips = [];
-  for (const [n, split] of [...sheet.querySelectorAll(".split")].entries()) {
-    const canvas = blankCanvas(960, 720);
-    const ctx = canvas.getContext("2d")!;
-    const scale = canvas.width / split.getBoundingClientRect().width;
-    const tiles: Tile[] = [];
-    for (const [i, half] of [...split.querySelectorAll(".half")].entries()) {
-      const box = boxWithin(half, split, scale);
-      const takes = clips[n][i];
-      await drawPerson(ctx, half, box);
-      if (takes.length) tiles.push({ takes, box, mirror: true });
-    }
-    // One photo's clips failing must not cost the others theirs.
-    joined.push([tiles.length ? await film(canvas, tiles, (play) => play(ctx), signal).then((clip) => [clip], (error) => (signal.throwIfAborted(), console.warn(error), [])) : []]);
-  }
-  return joined;
-}
 
 /** H.264 at the level we record allows about two million pixels. */
 const MAX_PIXELS = 1_900_000;
 
+/** Puts people side by side in fewer clips. It doesn't depend on the frame, only on the shape of each place. */
+export async function joinClips(sheet: Element, reels: Reel[], signal: AbortSignal): Promise<Reel[]> {
+  const splits = [...sheet.querySelectorAll(".split")];
+  const joined: Reel[] = [];
+  for (let first = 0; first < reels.length; first += AT_ONCE) {
+    const group = reels.slice(first, first + AT_ONCE);
+    const places = group.map(({ shows: [{ frame, person }] }) => boxWithin(splits[frame].querySelectorAll(".half")[person], splits[frame], 960 / splits[frame].getBoundingClientRect().width));
+    const [w, h] = [Math.max(...places.map((p) => p.w)), Math.max(...places.map((p) => p.h))];
+    const columns = Math.min(3, group.length);
+    const rows = Math.ceil(group.length / columns);
+    const shrink = Math.min(1, Math.sqrt(MAX_PIXELS / (columns * w * rows * h)));
+    const [cellW, cellH] = [w, h].map((side) => 2 * Math.ceil((side * shrink) / 2));
+    const boxes = places.map((p, i) => ({ x: (i % columns) * cellW, y: Math.floor(i / columns) * cellH, w: p.w * shrink, h: p.h * shrink }));
+    const canvas = blankCanvas(columns * cellW, rows * cellH);
+    // One group failing must not cost the others theirs.
+    const clip = await film(canvas, group.map(({ takes }, i) => ({ takes, spots: [{ box: boxes[i] }] })), (play) => play(canvas.getContext("2d")!), signal).catch((error) => (signal.throwIfAborted(), console.warn(error), null));
+    if (clip) joined.push({ takes: [clip], shows: group.map(({ shows: [who] }, i) => ({ ...who, from: boxes[i] })) });
+  }
+  return joined;
+}
+
 /** The print, moving: every photo plays its own clip in the same frame. Stickers, text and filters stay on the photos. */
-export async function filmSheet(sheet: Element, clips: Clips, signal: AbortSignal): Promise<Blob> {
+export async function filmSheet(sheet: Element, reels: Reel[], signal: AbortSignal): Promise<Blob> {
   const size = sheet.getBoundingClientRect();
   const width = 2 * Math.floor(Math.min(1080, Math.sqrt((MAX_PIXELS * size.width) / size.height)) / 2);
   const { canvas, ctx, scale, frames } = await paintSheet(sheet, false, width);
-  const tiles = frames.flatMap(({ split, box }, n) => {
-    const halves = [...split.querySelectorAll(".half")];
-    const isJoined = clips[n].length < halves.length;
-    return clips[n].flatMap((takes, i) => (takes.length ? { takes, box: isJoined ? box : boxWithin(halves[i], sheet, scale), mirror: !isJoined } : []));
-  });
+  const tiles = reels.map(({ takes, shows }) => ({ takes, spots: shows.map(({ frame, person, from }) => ({ box: boxWithin(frames[frame].split.querySelectorAll(".half")[person], sheet, scale), from })) }));
   const photos = new Path2D();
   for (const { path } of frames) photos.addPath(path);
   const layer = blankCanvas(width, canvas.height).getContext("2d")!;

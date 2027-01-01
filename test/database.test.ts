@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import type { PGlite } from "@electric-sql/pglite";
-import { isFull, phaseAt, type Booth } from "../lib/booth.ts";
+import { isFull, LAYOUTS, phaseAt, type Booth } from "../lib/booth.ts";
 import { callAs, openDatabase, SQL } from "./database.ts";
 
 let db: PGlite;
@@ -237,6 +237,19 @@ test("a booth ends after a day, and one address can't open thousands", async () 
   await assert.rejects(home(40), /too many booths/);
   assert.equal((await db.query("select from public.booths where code = $1", [old.code])).rows.length, 0);
   await booth();
+});
+
+test("every layout the app offers opens, and takes its own number of photos", async () => {
+  for (const { id, frames } of LAYOUTS) {
+    const b = await booth(id);
+    await b.stay(1);
+    await b.act(1, "start");
+    await db.query("update public.booths set shots = array_fill(0, array[$1::int]) where code = $2", [frames - 1, b.code]);
+    assert.equal((await b.act(1, "tap")).round?.shots.length, frames, `${id} takes its last photo`);
+    await db.query("update public.booths set shots = array_fill(0, array[$1::int]) where code = $2", [frames, b.code]);
+    assert.equal((await b.act(1, "tap")).round?.shots.length, frames, `${id} takes no more`);
+    assert.deepEqual((await b.act(1, "saved")).round?.saved, ["1-1"], `${id} can be saved`);
+  }
 });
 
 test("running the SQL again keeps the booths", async () => {

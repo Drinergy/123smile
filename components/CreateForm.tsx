@@ -8,16 +8,24 @@ import { useReady } from "@/lib/useReady";
 import { Icon, Opening, Sheet } from "./art";
 import { Choice } from "./Choice";
 
+/** The ones with a card of their own. Custom makes these and the rest. */
+const CARDS = [...LAYOUTS.slice(0, 4), { id: "custom", label: "Custom" }] as const;
+const ACROSS = [{ id: "1", label: "1" }, { id: "2", label: "2" }] as const;
+const DOWN = [...ACROSS, { id: "3", label: "3" }, { id: "4", label: "4" }] as const;
+
 export function CreateForm() {
   const router = useRouter();
   const ready = useReady();
   const form = useRef<HTMLFormElement>(null);
-  const [layout, setLayout] = useState<LayoutId>("strip");
+  const [card, setCard] = useState<LayoutId | "custom">("strip");
+  const [across, setAcross] = useState<(typeof ACROSS)[number]["id"]>("1");
+  const [down, setDown] = useState<(typeof DOWN)[number]["id"]>("4");
+  const layout = card === "custom" ? LAYOUTS.find((l) => l.columns === +across && l.frames === +across * +down)!.id : card;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState("");
 
   // They may have picked one before the page was ready.
-  useEffect(() => setLayout(new FormData(form.current!).get("layout") as LayoutId), []);
+  useEffect(() => setCard(new FormData(form.current!).get("layout") as LayoutId | "custom"), []);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -47,11 +55,21 @@ export function CreateForm() {
         <Choice
           legend="Layout"
           name="layout"
-          options={LAYOUTS}
-          value={layout}
-          onChange={setLayout}
-          swatch={(id) => <i className={`mini layout-${id}`}>{Array.from({ length: framesOf(id) }, (_, i) => <b key={i} />)}</i>}
+          options={CARDS}
+          value={card}
+          onChange={setCard}
+          swatch={(id) => (
+            <i className={`mini layout-${id}`}>
+              {Array.from({ length: id === "custom" ? 8 : framesOf(id) }, (_, i) => <b key={i} className={id === "custom" && (i % 2 >= +across || i >> 1 >= +down) ? "off" : undefined} />)}
+            </i>
+          )}
         />
+        {card === "custom" && (
+          <div className="custom">
+            <Choice legend="Photos across" name="across" options={ACROSS} value={across} onChange={setAcross} />
+            <Choice legend="Photos down" name="down" options={DOWN} value={down} onChange={setDown} />
+          </div>
+        )}
         <div className="create-submit">
           <button type="submit" className="button red" disabled={!ready} autoFocus={!!failed}>Open the booth <Icon name="arrow" /></button>
           {failed && <p className="error" role="alert"><Icon name="alert" />{failed}</p>}

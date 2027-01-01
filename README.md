@@ -19,7 +19,7 @@ It isn't a video call with a screenshot at the end. You see and hear each other 
 
 ### 1. Get everyone in
 
-Open a booth, pick a layout, and send the link. There's room for four. While you wait, the empty seats wonder who's missing.
+Open a booth, pick a layout or make your own with up to eight photos, and send the link. There's room for four. While you wait, the empty seats wonder who's missing.
 
 ![The waiting room with three friends inside and an empty seat marked "lola?"](docs/screenshots/waiting.webp)
 

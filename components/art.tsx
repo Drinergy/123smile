@@ -122,8 +122,8 @@ const lettersIn = (words: string) => [...words].reduce((n, letter) => n + (lette
 
 /** The printed sheet: theme paper with a layout of frames. `frame` draws each photo. */
 export function Sheet({ theme, layout, print = NOBODY, frame, children }: { theme: ThemeId; layout: LayoutId; print?: Printed; frame?: (n: number) => ReactNode; children?: ReactNode }) {
-  const { top, base, side, gap, mount, height } = paperOf(theme, layout);
-  const cut = { "--top": top, "--base": base, "--side": side, "--gap": gap, "--mount": mount.map((n) => `${n}%`).join(" "), "--height": height } as CSSProperties;
+  const { top, base, side, gap, mount, columns, height } = paperOf(theme, layout);
+  const cut = { "--top": top, "--base": base, "--side": side, "--gap": gap, "--mount": mount.map((n) => `${n}%`).join(" "), "--columns": columns, "--height": height } as CSSProperties;
   return (
     <div className={`sheet theme-${theme} layout-${layout}`} style={cut}>
       <div className="frames">{Array.from({ length: framesOf(layout) }, (_, i) => <div key={i} className="mount">{frame ? frame(i) : <SplitFrame pose={i} />}</div>)}</div>

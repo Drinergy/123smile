@@ -5,7 +5,7 @@ import { FIRST_THEME, framesOf, paperOf, phaseAt, roundSeconds, slotSize, THEMES
 import { captureKey, capturesOf, clipKey, saveCapture, spareKey, useCaptures, type Captures, lostToReload, rememberTaken } from "@/lib/captures";
 import { openDarkroom } from "@/lib/darkroom";
 import { BARE, LOOKS, type Design } from "@/lib/design";
-import { AT_ONCE, filmSheet, joinClips, printSheet, recordingType, saveFiles } from "@/lib/keepsakes";
+import { AT_ONCE, filmSheet, joinClips, printSheet, recordingType, saveFiles, type Reel } from "@/lib/keepsakes";
 import { act, now } from "@/lib/room";
 import { takePhoto } from "@/lib/useCamera";
 import { GroupFrame, Icon, Scraps, Sheet, Shutter, Ticks } from "./art";
@@ -13,9 +13,9 @@ import { DecoratedSheet, Editor, type Low } from "./Editor";
 import { Video } from "./Video";
 import { CameraProblem, MicButton, TurnOn, type Camera, type VideoRef } from "./Viewfinder";
 
-const POSE_IDEAS = ["Your best smile.", "Now a silly one.", "Lean in, like you’re squished together.", "Everyone look shocked.", "Point at whoever’s late the most.", "Last one. Go big."];
+const POSE_IDEAS = ["Your best smile.", "Now a silly one.", "Lean in, like you’re squished together.", "Everyone look shocked.", "Point at whoever’s late the most.", "Look away, like nobody’s there.", "Act like you all just won.", "Last one. Go big."];
 /** For one camera, with one person or a whole group in front of it. */
-const ONE_CAMERA_IDEAS = ["Your best smile.", "Now a silly one.", "Closer. Fill the frame.", "Look shocked.", "Point at the camera.", "Last one. Go big."];
+const ONE_CAMERA_IDEAS = ["Your best smile.", "Now a silly one.", "Closer. Fill the frame.", "Look shocked.", "Point at the camera.", "Look away, like nobody’s there.", "Act like you just won.", "Last one. Go big."];
 
 /** The step the whole booth is on. Counts come from the clock, so every screen counts together. */
 function usePhase(round: Round, frames: number) {
@@ -150,7 +150,7 @@ export function Shoot({ booth, round, me, camera, video, videos }: Props) {
         {(cast.length > 1 || !stream) && <CameraProblem camera={camera} />}
         <p className="idea" role="status">
           <span className="sr-only">Photo {frame + 1} of {frames}. </span>
-          {!stream ? "Your paper double’s on." : beat === "look" ? (frame + 1 < frames ? "Nice one." : "That’s all of them.") : (cast.length === 1 ? ONE_CAMERA_IDEAS : POSE_IDEAS)[frames === 1 ? 0 : frame === frames - 1 ? 5 : frame]}
+          {!stream ? "Your paper double’s on." : beat === "look" ? (frame + 1 < frames ? "Nice one." : "That’s all of them.") : (cast.length === 1 ? ONE_CAMERA_IDEAS : POSE_IDEAS).at(frame && frame === frames - 1 ? -1 : frame)}
         </p>
         <p className={beat === "ready" ? "go" : "go counting"} aria-hidden="true"><span className="button red">Tap anywhere</span></p>
       </div>
@@ -337,14 +337,15 @@ function Keepsakes({ booth, round, me, captures, photos, design, onDecorate, pri
   // Better to start once, with everyone's own clips, than to start over as each one lands.
   const expecting = !waited && round.cast.some((p) => booth.people.some((b) => b.id === p.id) && clips.some((_, n) => captures.has(spareKey(clipKey(p.id, n))) && !captures.has(clipKey(p.id, n))));
   const sizes = clips.flat().map((takes) => takes.map((clip) => clip.size).join("/"));
-  const count = sizes.filter(Boolean).length;
+  const reels: Reel[] = clips.flatMap((people, frame) => people.flatMap((takes, person) => (takes.length ? { takes, shows: [{ frame, person }] } : [])));
+  const count = reels.length;
   const stills = [...captures].filter(([, data]) => typeof data === "string").map(([key, data]) => `${key}:${(data as string).length}`);
   const sheet = () => source.current!.querySelector<HTMLElement>(".sheet")!;
   const print = useMade(`print ${stills} ${JSON.stringify(design)} ${printTries}`, () => printSheet(sheet()));
   // Joining takes the longest and doesn't depend on the frame, so it only happens once.
   const mustJoin = !expecting && count > AT_ONCE;
-  const joined = useMade(mustJoin ? `${sizes} ${stills} ${filmTries}` : "", (signal) => joinClips(sheet(), clips, signal), visible);
-  const ready = mustJoin ? joined?.value : count && !expecting ? clips : undefined;
+  const joined = useMade(mustJoin ? `${sizes} ${filmTries}` : "", (signal) => joinClips(sheet(), reels, signal), visible);
+  const ready = mustJoin ? joined?.value : count && !expecting ? reels : undefined;
   const film = useMade(ready ? `${sizes} ${stills} ${design.theme} ${filmTries}` : "", async (signal) => {
     const { offsetWidth, offsetHeight } = sheet();
     return { blob: await filmSheet(sheet(), ready!, signal), ratio: offsetWidth / offsetHeight };
@@ -374,7 +375,7 @@ function Keepsakes({ booth, round, me, captures, photos, design, onDecorate, pri
   const isHost = booth.hostId === me;
   const noVideo = filmFailed || (!count && (waited || !stills.length));
   const waiting = !videoFile && !noVideo;
-  const seconds = roundSeconds(mustJoin && !joined ? frames + 1 : 1);
+  const seconds = roundSeconds(mustJoin && !joined ? Math.ceil(count / AT_ONCE) + 1 : 1);
   const readyWords = videoFile && photoFile ? "Your photos and video are ready." : "";
   const [reloaded] = useState(() => lostToReload(`${booth.code}-${round.at}`, captures));
   const gone = reloaded && !stills.length;

@@ -110,6 +110,25 @@ const until = async <T>(get: () => Promise<T>, good: (value: T) => boolean, mess
   assert.ok(good(value), `${message}: ${JSON.stringify(value)?.slice(0, 200)}`);
   return value;
 };
+/** The colors in the finished video where each `part` of the print is, `across` its width, as red, green or blue. */
+async function filmed(page: Page, part: string, across: number[]) {
+  await page.waitForFunction(() => document.querySelector<HTMLVideoElement>(".film video")!.currentTime > 0.5, { timeout: 20_000 });
+  return page.evaluate((part, across) => {
+    const video = document.querySelector<HTMLVideoElement>(".film video")!;
+    const ctx = Object.assign(document.createElement("canvas"), { width: video.videoWidth, height: video.videoHeight }).getContext("2d")!;
+    ctx.drawImage(video, 0, 0);
+    const sheet = document.querySelector<HTMLElement>(".reveal-sheet .sheet")!;
+    const scale = video.videoWidth / sheet.offsetWidth;
+    return [...sheet.querySelectorAll<HTMLElement>(part)].map((place) => {
+      let [x, y] = [0, 0];
+      for (let el = place; el !== sheet; el = el.offsetParent as HTMLElement) [x, y] = [x + el.offsetLeft, y + el.offsetTop];
+      return across.map((share) => {
+        const [r, g, b] = ctx.getImageData((x + place.offsetWidth * share) * scale, (y + place.offsetHeight / 2) * scale, 1, 1).data;
+        return r > g && r > b ? "r" : g > b ? "g" : "b";
+      }).join("");
+    });
+  }, part, across);
+}
 /** How many other people this page is playing the voice of. */
 const voices = (page: Page) => page.evaluate(() => (window as unknown as { voices: () => number }).voices());
 const seats = (page: Page) => page.$$eval(".seat:not(.empty)", (all) => all.length);
@@ -162,6 +181,8 @@ describe("booth", { concurrency: 3 }, () => {
     for (const page of all) await page.waitForSelector(".film", { timeout: 60_000 });
     const first = await until(() => photos(mara), (list) => list.length === 9, "nine photos");
     for (const page of [jo, lola]) await until(() => photos(page), (list) => JSON.stringify(list) === JSON.stringify(first), "the same nine photos");
+    await mara.waitForSelector(".film video", { timeout: 60_000 });
+    assert.deepEqual(await filmed(mara, ".half", [0.5]), ["r", "g", "b", "r", "g", "b", "r", "g", "b"], "everyone moves in their own place");
 
     assert.deepEqual(await jo.evaluate(async () => [localStorage.length, (await indexedDB.databases()).length]), [0, 0]);
     await jo.mouse.click(5, 5);
@@ -590,6 +611,34 @@ describe("booth", { concurrency: 3 }, () => {
     await shows(page, "We couldn’t put your video together", 40_000); // No tap yet since the reload.
     await press(page, "Try again");
     await page.waitForSelector(".film video", { timeout: 40_000 });
+  });
+
+  test("a custom grid of eight makes a video with everyone the right way round", async (t) => {
+    // Red on the camera's left, blue on its right. People see themselves mirrored, so blue comes first.
+    const page = await person(t, "#c22", () => {
+      const fill = CanvasRenderingContext2D.prototype.fillRect;
+      CanvasRenderingContext2D.prototype.fillRect = function (x, y, w, h) {
+        fill.call(this, x, y, w, h);
+        if (w !== 1280) return;
+        this.fillStyle = "#22c";
+        fill.call(this, 640, 0, 640, h);
+      };
+    });
+    await page.goto(`${SITE}/create`);
+    await page.click('input[value="custom"]');
+    await page.click('input[name="across"][value="2"]');
+    assert.equal(await page.$$eval(".preview .split", (all) => all.length), 8);
+    await press(page, "Open the booth");
+    await page.waitForFunction(() => location.pathname.startsWith("/b/"));
+    await stepIn(page, page.url(), "Mara");
+    await shows(page, "Grid of eight");
+    await press(page, "Start ");
+    for (let n = 1; n <= 8; n++) {
+      await shows(page, `Photo ${n} of 8`);
+      await tap(page);
+    }
+    await page.waitForSelector(".film video", { timeout: 60_000 });
+    assert.deepEqual(await filmed(page, ".split", [0.25, 0.75]), Array(8).fill("br"));
   });
 
   test("a layout picked before the page is ready still counts", async (t) => {
