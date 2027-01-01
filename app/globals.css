@@ -99,28 +99,28 @@ form label { font-weight: 600; }
 .split.of-3 > .half:first-child { grid-row: span 2; }
 .split > .half { margin: 0 -1px -1px 0; } /* Rounding and tilt let the paper show through the seams. */
 .half { min-width: 0; min-height: 0; overflow: hidden; }
-.sheet { position: relative; container-type: inline-size; box-shadow: var(--lift); background-color: var(--photo); }
+.sheet { position: relative; container-type: inline-size; box-shadow: var(--lift); }
 .frames { display: grid; grid-template-columns: repeat(var(--columns, 1), 1fr); gap: 3.6cqi; }
 
 
 /* Homepage */
 .home { overflow-x: clip; }
-.hero { display: grid; grid-template-columns: minmax(0, 1fr) clamp(17rem, 31vw, 28rem); gap: clamp(2rem, 6vw, 7rem); padding: clamp(1rem, 5vh, 3.5rem) calc(var(--gutter) + 3vw) 0 var(--gutter); position: relative; }
-.hero-copy { padding-bottom: 15rem; }
-.hero h1 { font-size: clamp(2.875rem, 7.1vw, 6rem); line-height: 0.92; }
-.hero h1 em { display: block; font-style: normal; color: var(--red); }
-.hero h1 span { display: block; }
-.hero-copy > p { margin: 1.75rem 0 2rem; font-size: 1.25rem; }
-.hero-strip { align-self: start; position: relative; z-index: 2; margin-bottom: -11rem; rotate: 4deg; animation: print 1.1s var(--ease); }
+/* The strip drops between the two words and pushes them to the edges. --side is the room it leaves them, up to where "in!" would sink into the red. */
+.hero { --cat: clamp(13rem, 25vw, 24rem); --side: min((100vw - 2 * var(--gutter) - var(--cat)) / 2, 40rem); --word: calc(var(--side) / 4.25); display: grid; grid-template-columns: minmax(0, 1fr) var(--cat) minmax(0, 1fr); padding: clamp(1rem, 4vh, 2.5rem) var(--gutter) 0; }
+.hero > * { grid-row: 1; }
+.hero h1 { grid-column: 1 / -1; z-index: 3; display: grid; grid-template-columns: inherit; align-items: start; line-height: 0.8; letter-spacing: -0.02em; pointer-events: none; }
+/* Lettered like the logo. */
+.hero h1 span { -webkit-text-stroke: 0.05em; transform: rotate(-5deg) skewX(-9deg); animation: shove 1.15s both; }
+.hero h1 span:first-child { --from: calc(var(--cat) * 0.46); --pressed: 0.36em; justify-self: end; margin: calc(var(--word) * 0.6) -0.13em 0 0; letter-spacing: 0.005em; font-size: var(--word); }
+.hero h1 span:last-child { --from: calc(var(--cat) * -0.46); --pressed: -0.1em; grid-column: 3; margin: calc(var(--side) * 0.3) 0 0 -0.06em; font-size: calc(var(--side) / 1.25); color: var(--red); }
+.hero-copy { grid-column: 1; padding: calc(var(--word) * 1.5 + clamp(2rem, 7vh, 4.5rem)) 1.5rem 15rem 0; }
+.hero-copy > p { max-width: 16em; margin: 0 0 1.75rem; font-size: clamp(1.125rem, 1.6vw, 1.5rem); line-height: 1.4; }
+.hero-strip { grid-column: 2; align-self: start; z-index: 2; margin-bottom: -11rem; rotate: 3deg; animation: fall 1.15s both; }
+.hero-strip .tape { animation: stick 0.22s 0.8s both ease-in; }
 .tape { position: absolute; z-index: 1; top: -1rem; right: 12%; width: 6.5rem; height: 2.1rem; background: var(--red); opacity: 0.9; rotate: -5deg; clip-path: polygon(0 6%, 100% 0, 98% 48%, 100% 100%, 2% 95%, 0 50%); }
 /* On a photo, white stands out from hair, shirts and shadows. */
 :is(.viewfinder, .seat, .half) .button.light { box-shadow: 0 2px 8px rgb(60 40 20 / 0.25); }
-.put-me-in { position: absolute; left: 25%; bottom: 0.45rem; translate: -50% 0; min-height: 2.1rem; padding: 0.3rem 0.75rem; gap: 0.35rem; font-size: 0.8125rem; }
-.put-me-in::after { content: ""; position: absolute; inset: -0.4rem -0.2rem; }
-@container (max-width: 19rem) { .put-me-in .icon { display: none; } }
-.strip-note { display: grid; place-items: center; min-height: 4rem; padding: 0.7rem 1.1rem 0.9rem; font: 700 1.3rem/1.05 var(--hand), cursive; text-align: center; }
-.strip-note.problem { font: 500 0.9375rem/1.35 var(--body), sans-serif; }
-.count { position: absolute; inset: 0; display: grid; place-items: center; font: 700 9rem/1 var(--display), sans-serif; color: var(--photo); text-shadow: 0 4px 24px rgb(0 0 0 / 0.4); animation: pop 0.8s var(--ease) both; }
+.hero-strip .film { rotate: none; box-shadow: none; }
 .shutter { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .shutter path { transform-origin: 50% 50%; animation: shut 0.85s both; }
 .shutter :nth-child(1) { fill: var(--sage); --from: -78%, -78%; }
@@ -140,15 +140,9 @@ form label { font-weight: 600; }
 
 .room { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(2rem, 6vw, 6rem); align-items: end; padding: 7rem var(--gutter); }
 .room h2, .close h2 { font-size: clamp(2.5rem, 5.6vw, 5rem); }
-.room p { margin-top: 1.25rem; font-size: 1.125rem; max-width: 42ch; }
-.contact { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; padding: 2.6rem 1.25rem; background: var(--ink); rotate: -1.5deg; }
-.contact::before, .contact::after { content: ""; position: absolute; left: 0; right: 0; height: 0.85rem; background: repeating-linear-gradient(90deg, transparent 0 0.8rem, var(--cream) 0.8rem 1.9rem, transparent 1.9rem 2.2rem); }
-.contact::before { top: 0.85rem; }
-.contact::after { bottom: 0.85rem; }
-.contact > div { aspect-ratio: 1; }
-.keeper { position: relative; }
-.keeper > svg:last-child { position: absolute; inset: -9%; width: 118%; height: 118%; fill: none; stroke: var(--red); stroke-width: 3.5; stroke-linecap: round; overflow: visible; z-index: 1; }
-.contact span { position: absolute; left: 44%; bottom: -2.4rem; font: 700 2.1rem/1 var(--hand), cursive; rotate: -4deg; }
+.room > div > p { margin-top: 1.25rem; font-size: 1.125rem; max-width: 42ch; }
+.room .prints { --wide: clamp(13rem, 27vw, 27rem); justify-self: center; }
+.room .reveal-sheet img { display: block; width: 100%; height: auto; box-shadow: var(--lift); }
 
 .close { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(2.5rem, 6vw, 6rem); align-items: end; padding: 6rem var(--gutter) 5rem; background: var(--sage); }
 .close h2 { margin-bottom: 2rem; }
@@ -435,6 +429,22 @@ p .unheard { display: inline-block; margin-left: 0.4rem; vertical-align: -0.2em;
 @keyframes develop { from { filter: brightness(0.05) blur(5px); } }
 @keyframes develop-loop { 0%, 10% { opacity: 0.94; } 45%, 80% { opacity: 0; } 100% { opacity: 0.94; } }
 @keyframes come-up { from { opacity: 0.94; } }
+/* The strip falls, lands and rocks. It reaches the words at 20%, and they are flattest when it lands. */
+@keyframes fall {
+  from { translate: 0 var(--above, -112%); rotate: 8deg; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+  46% { translate: 0 1.5%; rotate: 1.5deg; animation-timing-function: ease-out; }
+  64% { translate: 0 -0.8%; rotate: 4deg; animation-timing-function: ease-in-out; }
+  82% { translate: 0 0.3%; rotate: 2.6deg; }
+  to { translate: none; rotate: 3deg; }
+}
+@keyframes shove {
+  from, 20% { translate: var(--from); scale: 1; animation-timing-function: cubic-bezier(0.2, 0.6, 0.6, 1); }
+  46% { translate: var(--pressed); scale: 0.8 1.1; animation-timing-function: ease-out; }
+  66% { translate: 0; scale: 1.05 0.96; animation-timing-function: ease-in-out; }
+  84% { translate: 0; scale: 0.99 1.01; }
+  to { translate: none; scale: 1; }
+}
+@keyframes stick { from { opacity: 0; scale: 1.7; } }
 @keyframes print { from { clip-path: inset(-5% -10% 100% -10%); transform: translateY(-6%); } to { clip-path: inset(-5% -10% -10% -10%); } }
 @keyframes pop { from { transform: scale(1.7); opacity: 0; filter: blur(6px); } 35%, 100% { transform: none; opacity: 1; filter: none; } }
 /* Slapped down fast, held for a blink, then slid away. */
@@ -514,11 +524,16 @@ p .unheard { display: inline-block; margin-left: 0.4rem; vertical-align: -0.2em;
   .logo { height: 2.9rem; }
   .bar nav { display: none; }
   .bar-side { gap: 0.7rem; }
-  .hero { grid-template-columns: 1fr; padding-right: var(--gutter); gap: 3rem; }
-  .hero h1 { font-size: clamp(2.5rem, 13.2vw, 5rem); }
-  .hero-copy { padding-bottom: 0; }
-  .hero-copy > p { margin: 1.25rem 0 1.5rem; font-size: 1.125rem; }
-  .hero-strip { width: min(82vw, 22rem); margin: 0 auto -6rem; rotate: 3deg; }
+  /* One under the other, with the sentence tucked beside "in!". */
+  .hero { --side: calc(100vw - 2 * var(--gutter)); grid-template-columns: 1fr; }
+  .hero > * { grid-area: auto; }
+  .hero h1 { grid-template-columns: 1fr; padding-top: 1.25rem; }
+  .hero h1 span:first-child { --from: 0; --pressed: 0; justify-self: start; margin: 0; }
+  .hero h1 span:last-child { --from: 0; --pressed: 0; grid-column: 1; justify-self: end; margin: -0.02em 0.06em 0 0; font-size: calc(var(--side) / 2.8); }
+  .hero-copy { margin-top: calc(var(--side) / -5); padding: 0; }
+  .hero-copy > p { max-width: 52%; margin-bottom: 1.5rem; font-size: clamp(1rem, 4.6vw, 1.75rem); line-height: 1.35; }
+  .room .prints { --wide: min(58vw, 20rem); }
+  .hero-strip { --above: 24%; width: min(78vw, 22rem); margin: 3rem auto -6rem; }
   .how { padding: 8.500rem var(--gutter) 5rem; }
   .how ol { grid-template-columns: 1fr; gap: 2.5rem; }
   .how li:nth-child(n) { margin-top: 0; display: grid; grid-template-columns: 6.5rem 1fr; column-gap: 1rem; align-content: center; }

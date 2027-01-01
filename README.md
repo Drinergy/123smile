@@ -5,9 +5,9 @@
   </picture>
 </p>
 
-<p align="center"><strong>You're here. I'm there. Let's take a picture.</strong></p>
+<p align="center"><strong>Squeeze in! A photobooth for everyone who's not in the same room.</strong></p>
 
-![The homepage, with a strip of two friends pulling faces from two different places](docs/screenshots/home.webp)
+![The homepage: a strip of five friends, in a frame shaped like a long cat, standing between the words Squeeze and in](docs/screenshots/home.webp)
 
 You know the photobooth at the mall. Everyone squeezes in, nobody is ready, somebody blinks, and you fight over who keeps the strip.
 

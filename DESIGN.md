@@ -16,10 +16,10 @@ colors:
 typography:
   display:
     fontFamily: "Space Grotesk, sans-serif"
-    fontSize: "clamp(2.875rem, 7.1vw, 6rem)"
+    fontSize: "calc((100vw - 2 * clamp(1.25rem, 4vw, 4rem) - clamp(13rem, 25vw, 24rem)) / 2 / 4.25)"
     fontWeight: 700
-    lineHeight: 0.92
-    letterSpacing: "-0.035em"
+    lineHeight: 0.8
+    letterSpacing: "-0.02em"
   headline:
     fontFamily: "Space Grotesk, sans-serif"
     fontSize: "clamp(2.5rem, 5.6vw, 5rem)"
@@ -128,7 +128,7 @@ components:
 
 **Creative North Star: "Your Half, My Half"**
 
-Every photo is split down the middle: your place on the left, your friend's on the right, one frame around both. The split is how the product explains itself, so it carries the homepage, the create preview and even the missing-booth screen.
+Every photo is split down the middle: your place on the left, your friend's on the right, one frame around both. The split is how the product explains itself, so it carries the create preview and even the missing-booth screen.
 
 Around the photos, the app is a table of cut paper. Flat red, sage, beige and blush shapes sit on cream. White photo stock is tilted, taped and lightly lifted off the page. People without a camera on are cut-paper characters. Type is loud in the headings and plain everywhere else, with a few handwritten notes.
 
@@ -146,7 +146,7 @@ There are two worlds with a hard border between them. The app's own chrome stays
 Warm paper and charcoal, one loud red, and three softer papers behind it.
 
 ### Primary
-- **Booth Red** (#e65d48): the homepage's red field, one headline line, the logo, tape, the corner shape behind the photos and the selected-option ring. Never a button.
+- **Booth Red** (#e65d48): the homepage's red field, "in!" in the headline, the logo, tape, the corner shape behind the photos and the selected-option ring. Never a button.
 - **Deep Red** (#ce4734): the main button, invalid input borders and error icons. Error text itself stays charcoal, and on sage the icon is charcoal too. Errors are always set in DM Sans, never Caveat.
 - **Pressed Red** (#bf3a27): hover on the red button only. It goes darker, because lighter would lose the white label.
 
@@ -161,7 +161,7 @@ Warm paper and charcoal, one loud red, and three softer papers behind it.
 - **Cream** (#f5f0e7): page background, large numerals on red.
 - **Deep Cream** (#eae1d1): unselected options and every disabled button.
 - **Photo White** (#fffdf9): photo stock, inputs, seats, the light button, the selected option, and labels on the red and dark buttons.
-- **Charcoal** (#1f1f1f): text, input borders, focus rings, the dark button, the contact sheet and viewfinder ground.
+- **Charcoal** (#1f1f1f): text, input borders, focus rings, the dark button and viewfinder ground.
 - **Soft Charcoal** (#57514a): text on disabled buttons.
 
 ### Named Rules
@@ -178,7 +178,7 @@ Warm paper and charcoal, one loud red, and three softer papers behind it.
 Space Grotesk shouts in tight capitals, DM Sans talks normally, and Caveat is somebody writing on the print.
 
 ### Hierarchy
-- **Display** (700, clamp(2.875rem, 7.1vw, 6rem), 0.92, -0.035em): the homepage headline, in capitals. At 44rem and below it is clamp(2.5rem, 13.2vw, 5rem).
+- **Display** (700, 0.8, -0.02em): the homepage headline, lettered like the logo: capitals with a 0.05em outline, turned 5 degrees and slanted 9. Its size comes from the room beside the strip, so "Squeeze" and the much larger "in!" each fill their side. That room stops growing at 40rem.
 - **Headline** (700, clamp(2.5rem, 5.6vw, 5rem), 0.95, -0.035em): large homepage section headings, in capitals. The red section uses a smaller clamp(2rem, 4vw, 3.25rem).
 - **Screen title** (700, clamp(2.25rem, 4.6vw, 4rem), 0.95, -0.035em): the one heading on each booth screen, in capitals.
 - **Title** (700, 1.625rem, 1.15): step names and small section headings, in sentence case. Fieldset legends use the same face at 1.125rem.
@@ -191,7 +191,7 @@ Space Grotesk shouts in tight capitals, DM Sans talks normally, and Caveat is so
 Booth codes are Space Grotesk bold with 0.08em tracking, so people can read them aloud.
 
 ### Named Rules
-**The Written on the Print Rule.** Caveat belongs on photo objects: strips, seats, contact sheets, theme papers. Headings, labels and controls never use it.
+**The Written on the Print Rule.** Caveat belongs on photo objects: strips, seats, theme papers. Headings, labels and controls never use it.
 
 ## Layout
 
@@ -214,14 +214,14 @@ Fields, controls and people are flat. Only photo objects are lifted, with one so
 
 ### Shadow Vocabulary
 - **Lift** (`box-shadow: 0 1px 2px rgb(60 40 20 / 0.14), 0 18px 40px -14px rgb(60 40 20 / 0.34)`): printed sheets, the join artwork and the waiting-room paper.
-- **On-photo control** (`box-shadow: 0 2px 8px rgb(60 40 20 / 0.25)`): the small light button sitting on a homepage photo.
+- **On-photo control** (`box-shadow: 0 2px 8px rgb(60 40 20 / 0.25)`): a light button sitting on a photo or camera picture.
 
 ### Named Rules
 **The Only Prints Lift Rule.** Lift goes on photo stock and theme paper. Page sections, inputs, options and ordinary buttons have no shadow.
 
 ## Shapes
 
-Paper is square-cornered: sheets, seats, photos and the contact sheet have no radius. Controls are rounded: full pills for buttons, 0.75rem for inputs, 0.9rem for options. The viewfinder has a slight 0.5rem corner.
+Paper is square-cornered: sheets, seats and photos have no radius. Controls are rounded: full pills for buttons, 0.75rem for inputs, 0.9rem for options. The viewfinder has a slight 0.5rem corner.
 
 Large fields have one uneven curved edge, as if cut by hand: the wave on the red section, the sage field behind the preview, the blush and beige corners on booth screens. Tape is a rough polygon in red at 0.9 opacity.
 
@@ -236,11 +236,11 @@ Friendly pills that press in slightly.
 - **Shape:** full pill (99px), 3.375rem minimum height, 0.75rem 1.625rem padding, bold label, optional icon at a 0.6rem gap.
 - **Red:** photo white on deep red for the step that moves the booth forward, at most one per task.
 - **Dark:** photo white on charcoal for supporting actions such as Join and Start now. Copy invite link is red while the host is alone, then dark once Start turns red.
-- **Light:** charcoal on white with a soft shadow, for buttons on top of a photo such as Turn on camera and the homepage photo's own. Dark buttons vanish against hair.
+- **Light:** charcoal on white with a soft shadow, for buttons on top of a photo such as Turn on camera. Dark buttons vanish against hair.
 - **Round controls:** 2.75rem photo white icon buttons: microphone, then camera off. They sit in the top right corner of your own picture, and in the header as outlines once the picture is of the whole group, so they never cover a face. Deep red on hover, and the microphone stays deep red while muted. The camera button hides while a photo is being counted down; the microphone never does. The editor has the microphone at its top left when others are in the booth.
 - **Microphone off mark:** a small crossed-out microphone after the name of anyone in the waiting room who can't be heard.
 - **Line:** charcoal label in a 2px charcoal outline, no fill. For real actions that should not compete: Take another set, and, in the small size, Save photos only, Save video only and Leave.
-- **Small:** 2.75rem minimum height and 0.5rem 1.125rem padding. The homepage photo control is drawn smaller (2.1rem) with an extended hit area.
+- **Small:** 2.75rem minimum height and 0.5rem 1.125rem padding.
 - **Hover:** red goes to #bf3a27, dark to #3b3835, light to deep cream, line fills with deep red and a photo white label, and the icon on links and submit buttons slides 3px right.
 - **Active:** scales to 0.97.
 - **Focus:** 3px charcoal outline, 3px away. This is the global focus style.
@@ -269,8 +269,8 @@ A single bar with the logo left and one or two actions right. Booth screens show
 `Opening` fills the page from the tap on "Open the booth" until the booth is on screen: a small strip whose photos come up from dark one after another, with "Getting your booth ready." It is the same on the create page and the booth page, so the move between them doesn't show. If it fails, the form comes back with the layout still picked.
 
 ### Split frame
-The signature. `SplitFrame` is a 4:3 box with two equal columns and no gap. The visitor's half is on the left and their friend's is on the right.
-- `you` replaces the left half with live video or a photo. Without it, a cut-paper person stands in. The right half is currently always a cut-paper person.
+The signature. `GroupFrame` is a 4:3 box with a place for each person and no gap. With two, the visitor's half is on the left and their friend's is on the right.
+- Each place holds live video or a photo. Without one, a cut-paper person stands in.
 - Halves crop their content to fill. Live video is mirrored.
 - `GroupFrame` is the same photo for one to four cameras: one fills the frame, for a person alone or a group sharing it; two halves; one half plus two quarters; four quarters. People sit in the order they came in, the same on every screen.
 - Six poses vary mood, lean, zoom and height so frames on one sheet do not repeat.
@@ -289,7 +289,6 @@ The signature. `SplitFrame` is a 4:3 box with two equal columns and no gap. The 
 - **Printed lines:** each frame lists its lines in `lib/booth.ts` from the names and date, never the booth code: anyone who saw the photo could walk in. They shrink to fit and sit on clear paper. Names over 36 letters become "Mara & 5 more".
 - **Type:** Anton (`--poster`), Bodoni Moda (`--serif`), IBM Plex Mono (`--mono`) and Pirata One (`--blackletter`) are for printed frames only, and load when a frame needs them.
 - **Layouts:** one or two photos across and one to four down. One big one, Two up, Strip of three and Grid of six have cards of their own; Custom makes the rest. Three across is left out on purpose: with four people in each photo, faces get too small.
-- **Plain:** the homepage strip uses photo white, 5cqi padding, 3.6cqi gaps and a handwritten note instead of a printed line.
 
 ### The thirteen frames
 Long cat, Smiley, Ribbon, Daisies and Stamps are simple, flat and bold: one idea each, made of the whole sheet, with the photos in a different place and size. The user picked them from drawn samples. New Year 2027 is a black and gold party card, after a photo card the user picked: falling foil confetti, a thin glowing line round each photo, the year in solid gold and balloons on both sides. It is the one frame with shading, because foil and balloons need light to read as gold.
@@ -334,8 +333,11 @@ A full-screen `<dialog>` opened from the reveal by the "Decorate your photos" bu
 ### Seats
 Four white photo prints on beige paper. An occupied seat shows live video, or a cut-paper person while the camera is off, with the name below. A vacant seat is sage, beige or blush with a handwritten guess at who is coming, such as "lola?". A new arrival drops in over 0.6s.
 
-### Contact sheet
-A charcoal film strip with cream sprocket holes and four square portraits, one circled in red by hand with a Caveat note. It appears once on the homepage.
+### Real prints
+The homepage shows what five friends really made in the app, not drawings: their Long cat video in the hero, and their New Year 2027 photos with the video beside them, laid out like the photos screen. Cut-paper people are for anyone whose camera is off. The files are in `public/home/`.
+- The hero reads "Squeeze [strip] in!": the strip falls between the two words, flattens them against the edges for a moment and rocks to a stop, then its tape sticks on. It takes 1.15s and plays once. At rest the words never cover a face. At 44rem and below the strip rises from below instead, and the words stack above it, with the sentence tucked beside "in!".
+- Headlines are things people say around a photobooth ("Squeeze in!", "Who's missing?"), not three short sentences in a row.
+- `Film` plays a print on a loop and pauses on a press. People who asked for less motion see the first picture and a play button.
 
 ## Do's and Don'ts
 

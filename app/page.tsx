@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { Icon, Logo, Paper, Ticks } from "@/components/art";
-import { HeroStrip } from "@/components/HeroStrip";
+import { Icon, Logo, Ticks } from "@/components/art";
+import { Film } from "@/components/Film";
 import { JoinForm } from "@/components/JoinForm";
 
 export default function Home() {
@@ -16,15 +16,18 @@ export default function Home() {
 
       <main>
         <section className="hero">
+          <h1><span>Squeeze</span> <span>in!</span></h1>
           <div className="hero-copy">
-            <h1>You&rsquo;re here. <em>I&rsquo;m there.</em> <span>Let&rsquo;s take</span> <span>a picture.</span></h1>
-            <p>A little photobooth for people, wherever they are.</p>
+            <p>A photobooth for everyone who&rsquo;s not in the same room.</p>
             <div className="actions">
               <Link href="/create" className="button red">Create a booth <Icon name="arrow" /></Link>
               <Link href="/join" className="text-link">Join a booth</Link>
             </div>
           </div>
-          <HeroStrip />
+          <div className="sheet hero-strip">
+            <span className="tape" aria-hidden="true" />
+            <Film src="/home/cat.mp4" poster="/home/cat-first.webp" ratio={672 / 1608} what="a moving strip of five friends, in a frame shaped like a long cat" />
+          </div>
         </section>
 
         <section className="how" aria-labelledby="how">
@@ -46,18 +49,18 @@ export default function Home() {
             <p>All in one room? Squeeze in front of one camera. Just you? That works too.</p>
             <p>You each get the photo strip and the video. Both stay on your own screens, never on our side, and they’re gone once you leave. Save yours before you go.</p>
           </div>
-          <div className="contact" aria-hidden="true">
-            <div><Paper look={3} mood="wink" peace /></div>
-            <div><Paper look={1} mood="kiss" /></div>
-            <div className="keeper"><Paper look={4} mood="laugh" lean={-5} /><svg viewBox="0 0 120 120"><path d="M66 6C28 2 4 28 7 64s34 52 64 48 46-34 42-62S86 6 52 12" /></svg></div>
-            <div><Paper look={0} mood="kiss" lean={5} /></div>
-            <span>this one!</span>
+          <div className="prints">
+            <div className="reveal-sheet"><img src="/home/newyear.webp" width={900} height={1436} loading="lazy" alt="Five friends on four cameras, making hearts and silly poses in six photos, in a black and gold New Year 2027 frame" /></div>
+            <div className="reveal-video">
+              <Film src="/home/newyear.mp4" poster="/home/newyear-first.webp" ratio={560 / 894} what="the same photos, moving" />
+              <p className="film-note">This one moves!</p>
+            </div>
           </div>
         </section>
 
         <section className="close" aria-labelledby="close">
           <div>
-            <h2 id="close"><span>Good pics.</span> <span>Bad poses.</span> <span>Great memories.<Ticks /></span></h2>
+            <h2 id="close">Who&rsquo;s <span>missing?<Ticks /></span></h2>
             <Link href="/create" className="button red">Create a booth <Icon name="arrow" /></Link>
           </div>
           <div>

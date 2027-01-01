@@ -641,6 +641,39 @@ describe("booth", { concurrency: 3 }, () => {
     assert.deepEqual(await filmed(page, ".split", [0.25, 0.75]), Array(8).fill("br"));
   });
 
+  test("the long cat has no line across its neck in the video", async (t) => {
+    const page = await person(t, "#c22");
+    await openBooth(page, "Mara");
+    await press(page, "Start ");
+    for (let n = 1; n <= 3; n++) {
+      await shows(page, `Photo ${n} of 3`);
+      await tap(page);
+    }
+    await press(page, "Decorate your photos");
+    await page.waitForSelector('input[value="cat"]');
+    await page.$eval('input[value="cat"]', (input) => (input as HTMLInputElement).click());
+    await press(page, "Done");
+    const neck = await page.waitForFunction(() => {
+      const video = document.querySelector<HTMLVideoElement>(".film video");
+      if (!video || video.currentTime < 0.5) return;
+      const ctx = Object.assign(document.createElement("canvas"), { width: video.videoWidth, height: video.videoHeight }).getContext("2d")!;
+      ctx.drawImage(video, 0, 0);
+      if (ctx.getImageData(5, 5, 1, 1).data[0] < 200) return; // Not the pink frame yet.
+      // Down the cat's side, past where its head ends and its body starts.
+      const { data } = ctx.getImageData(video.videoWidth * 0.125, video.videoWidth * 0.48, 1, video.videoWidth * 0.1);
+      return { brightest: Math.max(...data.filter((_, i) => i % 4 === 0)) };
+    }, { timeout: 60_000, polling: 100 });
+    const { brightest } = (await neck.jsonValue())!;
+    assert.ok(brightest < 60, `all of it is charcoal, but something has red ${brightest}`);
+  });
+
+  test("the prints on the homepage move", async (t) => {
+    const page = await person(t, "#c22");
+    await page.goto(SITE);
+    await page.waitForFunction(() => [...document.querySelectorAll<HTMLVideoElement>(".film video")].filter((video) => video.currentTime > 0.5).length === 2, { timeout: 20_000 });
+    assert.deepEqual(page.errors, []);
+  });
+
   test("a layout picked before the page is ready still counts", async (t) => {
     const page = await person(t, "#c22");
     let release = () => {};

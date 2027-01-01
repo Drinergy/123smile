@@ -110,11 +110,6 @@ export function GroupFrame({ pose, people, over, children, ...data }: { pose: nu
   );
 }
 
-/** One photo, two places. `you` replaces the left half. */
-export function SplitFrame({ pose, you, children }: { pose: number; you?: ReactNode; children?: ReactNode }) {
-  return <GroupFrame pose={pose} people={[you, null]}>{children}</GroupFrame>;
-}
-
 /** Before anyone is in the photos. */
 const NOBODY: Printed = { names: ["You", "Me"] };
 /** How much room words take, in ordinary letters. Emoji and Chinese, Japanese and Korean letters are about twice as wide. */
@@ -126,7 +121,7 @@ export function Sheet({ theme, layout, print = NOBODY, frame, children }: { them
   const cut = { "--top": top, "--base": base, "--side": side, "--gap": gap, "--mount": mount.map((n) => `${n}%`).join(" "), "--columns": columns, "--height": height } as CSSProperties;
   return (
     <div className={`sheet theme-${theme} layout-${layout}`} style={cut}>
-      <div className="frames">{Array.from({ length: framesOf(layout) }, (_, i) => <div key={i} className="mount">{frame ? frame(i) : <SplitFrame pose={i} />}</div>)}</div>
+      <div className="frames">{Array.from({ length: framesOf(layout) }, (_, i) => <div key={i} className="mount">{frame ? frame(i) : <GroupFrame pose={i} people={[null, null]} />}</div>)}</div>
       {THEMES.find((t) => t.id === theme)!.lines(print).map((line, i) => {
         const [side, words] = typeof line === "string" ? ["center", line] : Object.entries(line)[0];
         return <p key={i} className={`print-line line-${i + 1} ${side}`} style={{ "--n": lettersIn(words) } as CSSProperties}><span>{words}</span></p>;

@@ -1,9 +1,7 @@
 /* Printed sheets. Where the photos lie is in lib/booth.ts (`cut`), and arrives here as --top, --base, --side, --gap and --mount.
    Art comes in three pieces: top, base, and a side strip that repeats down the sheet. --photo-art is the card under each photo. lib/keepsakes.ts redraws all of it. */
-.sheet { --ground: #fdfcf9; }
 .sheet .frames { padding: calc(var(--top) * 1cqi) calc(var(--side) * 1cqi) calc(var(--base) * 1cqi); gap: calc(var(--gap) * 1cqi); }
-.sheet.theme-plain .frames { padding: 5cqi 5cqi 0; gap: 3.6cqi; }
-.sheet:not(.theme-plain) { background: var(--art-top, none) top / 100% auto no-repeat, var(--art-base, none) center bottom -1px / 100% auto no-repeat, var(--art-side, none) top / 100% auto no-repeat round, var(--ground); }
+.sheet { --ground: #fdfcf9; background: var(--art-top, none) top / 100% auto no-repeat, var(--art-base, none) center bottom -1px / 100% auto no-repeat, var(--art-side, none) top / 100% auto no-repeat round, var(--ground); }
 .mount { padding: var(--mount); background: var(--photo-art, none) center / 100% 100% no-repeat; }
 .sheet .split { border-radius: var(--round, 0); }
 

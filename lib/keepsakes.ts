@@ -16,7 +16,8 @@ async function drawPaper(ctx: CanvasRenderingContext2D, sheet: Element) {
   for (const url of artOf(sheet).reverse()) {
     const art = await loadArt(url);
     const [, , boxW, boxH] = art.getAttribute("viewBox")!.split(" ").map(Number);
-    const h = (width * boxH) / boxW;
+    const h = Math.round((width * boxH) / boxW); // Or half a pixel of the ground shows as a line where the art ends.
+    art.setAttribute("preserveAspectRatio", "none");
     // The side strip repeats a whole number of times, like `background-repeat: round`. Whole pixels, so no seams.
     const times = url.includes("-side") ? Math.max(1, Math.round(height / h)) : 1;
     const each = times > 1 ? height / times : h;

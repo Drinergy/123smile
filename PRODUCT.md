@@ -61,12 +61,13 @@ The core flow:
 - Type: Space Grotesk (headings), DM Sans (body), Caveat (accents).
 - Strong typography, generous whitespace, asymmetric layouts, and photobooth details: film strips, contact sheets, flash, countdowns, photo reveals.
 - Avoid generic AI-looking UI, excessive gradients, glassmorphism and unnecessary decoration.
-- Voice, from the moodboard: "You're here. I'm there. Let's take a picture." / "Grab a snack, fix your hair, or just wait." / "Good pics. Bad poses. Great memories."
+- Voice, from the moodboard: "Grab a snack, fix your hair, or just wait." The homepage says "Squeeze in!" and "Who's missing?" instead of the moodboard's "You're here. I'm there. Let's take a picture." and "Good pics. Bad poses. Great memories.", which the user found generic.
 
 ## Evidence on Hand
 
 - `docs/design/moodboard.webp` is the reference. The logo as a file: `docs/design/logo.svg`, and `logo-on-dark.svg` for dark backgrounds.
 - The people shown in it are mockup imagery, not confirmed as cleared for use on the site.
+- `public/home/` holds real photos and videos the user made in the app with friends, for the homepage. Decided by the user, instead of illustrations. The user confirmed on 2027-01-01 that everyone in them agrees to be on the public site and repository.
 - No testimonials, usage numbers or press exist. Do not invent them.
 
 ## Product Principles

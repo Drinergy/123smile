@@ -10,6 +10,7 @@ import { act, now } from "@/lib/room";
 import { takePhoto } from "@/lib/useCamera";
 import { GroupFrame, Icon, Scraps, Sheet, Shutter, Ticks } from "./art";
 import { DecoratedSheet, Editor, type Low } from "./Editor";
+import { Film } from "./Film";
 import { Video } from "./Video";
 import { CameraProblem, MicButton, TurnOn, type Camera, type VideoRef } from "./Viewfinder";
 
@@ -315,7 +316,6 @@ type KeepsakesProps = Pick<RevealProps, "booth" | "round" | "me" | "captures" | 
 /** Makes the two files as soon as the last photo is taken, then lets the person save them. */
 function Keepsakes({ booth, round, me, captures, photos, design, onDecorate, print: shown, intro, children }: KeepsakesProps) {
   const source = useRef<HTMLDivElement>(null);
-  const player = useRef<HTMLVideoElement>(null);
   const visible = useVisible();
   const [printTries, setPrintTries] = useState(0);
   const [filmTries, setFilmTries] = useState(0);
@@ -328,7 +328,6 @@ function Keepsakes({ booth, round, me, captures, photos, design, onDecorate, pri
   const saved = round.saved.includes(me);
   const [where, setWhere] = useState(""); // Where the files went, right after saving.
   useEffect(() => setWhere(""), [design]);
-  const [playing, setPlaying] = useState(() => !matchMedia("(prefers-reduced-motion: reduce)").matches);
 
   const frames = framesOf(booth.layout);
   const clips = Array.from({ length: frames }, (_, n) =>
@@ -353,11 +352,6 @@ function Keepsakes({ booth, round, me, captures, photos, design, onDecorate, pri
   const filmFailed = film?.failed || joined?.failed;
 
   const filmUrl = useObjectUrl(film?.value?.blob);
-  useEffect(() => {
-    // A phone saving battery may only play it after a tap.
-    if (playing) player.current?.play().catch((error) => error.name === "NotAllowedError" && setPlaying(false));
-    else player.current?.pause();
-  }, [playing, filmUrl]);
 
   const file = (blob: Blob, what: string) => new File([blob], `123smile-${booth.code}-${what}.${blob.type.includes("png") ? "png" : blob.type.includes("mp4") ? "mp4" : "webm"}`, { type: blob.type.split(";")[0] });
   const photoFile = print?.value && file(print.value, "photos");
@@ -394,9 +388,7 @@ function Keepsakes({ booth, round, me, captures, photos, design, onDecorate, pri
           <div className="reveal-video">
             {filmUrl && film?.value ? (
               // iPhones show nothing before it plays, unless it starts just past the beginning.
-              <button type="button" className={playing ? "film" : "film paused"} aria-label={playing ? "Pause your moving strip" : "Play your moving strip"} onClick={() => setPlaying(!playing)}>
-                <video ref={player} src={`${filmUrl}#t=0.001`} style={{ aspectRatio: film.value.ratio }} muted loop playsInline />
-              </button>
+              <Film src={`${filmUrl}#t=0.001`} ratio={film.value.ratio} what="your moving strip" />
             ) : (
               <Making key={`${design.theme} ${mustJoin}`} seconds={seconds}><DecoratedSheet design={{ ...BARE, theme: design.theme }} layout={booth.layout} print={printOf(booth, round)} photos={photos} /></Making>
             )}
